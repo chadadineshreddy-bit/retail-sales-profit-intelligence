@@ -14,9 +14,11 @@ body .num,body .scenario output{color:var(--accent)}body .track{background:var(-
 body[data-theme="dark"] .negative{color:#fca5a5}
 body .donut-center{background:var(--surface)!important}
 body svg text{fill:var(--muted)}body input[type=range]{accent-color:var(--accent)}
+.upload-tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}.upload-tools input{max-width:100%}.quality-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}.quality-grid div{padding:10px;background:var(--soft);border-radius:8px} .target-progress{height:14px;background:var(--track);border-radius:12px;overflow:hidden}.target-progress i{display:block;height:100%;background:var(--accent)}@media(max-width:600px){.matrix{grid-template-columns:1fr}.panel{padding:12px}}
 </style></head><body data-theme="light"><main>
 <header><div><h1>RetailIQ</h1><p>Retail Sales &amp; Profit Intelligence · Synthetic data</p></div><button id="themeToggle" type="button">Dark mode</button></header>
 <nav class="navtabs" id="nav" aria-label="Dashboard views"></nav><div class="toolbar" id="filters"><button id="reset">Reset filters</button><button id="export">Export filtered CSV</button></div><div id="status" role="status"></div>
+<section class="panel wide"><h2>Dataset workspace</h2><p>Upload a CSV with order_id, date (YYYY-MM-DD), region, category, product, sales, profit, discount (0–1). Files stay in this browser session.</p><div class="upload-tools"><label>Import CSV<input id="uploadCsv" type="file" accept=".csv,text/csv"></label><button id="restoreData">Restore demo data</button></div><p id="uploadStatus" role="status">Using demo dataset.</p><div id="quality" class="quality-grid"></div></section>
 <div class="cards" id="kpis"></div>
 <div class="charts"><section class="panel"><h2>Revenue mix by category</h2><div id="mix"></div></section><section class="panel"><h2>Monthly revenue</h2><div id="monthly"></div></section><section class="panel"><h2>Regional revenue</h2><div id="region"></div></section><section class="panel"><h2>Category profit</h2><div id="category"></div></section><section class="panel"><h2>Product revenue ranking</h2><div id="products"></div></section><section class="panel"><h2>Margin by discount</h2><div id="discounts"></div></section></div>
 <section class="panel wide"><h2>Regional sales heatmap</h2><p>Monthly revenue by region · brighter cells indicate higher sales.</p><div id="heatmap" style="overflow:auto"></div></section>
@@ -32,7 +34,7 @@ let savedTheme='light';try{savedTheme=localStorage.getItem('retailiq-theme')||'l
 const money=n=>n.toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0});
 const sum=(a,k)=>a.reduce((s,r)=>s+Number(r[k]),0);
 const pct=(a,b)=>b?(100*a/b).toFixed(1)+'%':'—';
-let rows=[],filtered=[],page=0;const pageSize=15;
+let rows=[],filtered=[],demoRows=[],page=0;const pageSize=15;
 const keys=['region','category','year','product','discount'];
 function value(r,k){return k==='year'?r.date.slice(0,4):r[k]}
 function group(rs,key,metric){let g=new Map();rs.forEach(r=>{let k=key(r);let v=g.get(k)||{sales:0,profit:0,n:0};v.sales+=Number(r.sales);v.profit+=Number(r.profit);v.n++;g.set(k,v)});return [...g].map(([k,v])=>({k,...v}))}
@@ -107,7 +109,7 @@ function render(){
 filtered=rows.filter(r=>keys.every(k=>!$('f'+k).value||value(r,k)===$('f'+k).value));
 page=0;explorer();let rs=filtered,s=sum(rs,'sales'),p=sum(rs,'profit'),loss=rs.filter(r=>Number(r.profit)<0);
 let months=group(rs,r=>r.date.slice(0,7)).sort((a,b)=>a.k.localeCompare(b.k));
-forecast(months);let latest=months.at(-1),prev;
+updateTarget(s);forecast(months);let latest=months.at(-1),prev;
 if(latest){let d=new Date(latest.k+'-01T00:00:00Z');d.setUTCMonth(d.getUTCMonth()-1);prev=months.find(m=>m.k===d.toISOString().slice(0,7))}
 let growth=prev&&prev.sales?100*(latest.sales-prev.sales)/prev.sales:null;
 $('kpis').innerHTML=[['Orders',rs.length],['Revenue',money(s)],['Profit',money(p)],['Margin',pct(p,s)],['Avg order value',rs.length?money(s/rs.length):'—'],['Loss-making orders',loss.length],['Latest month growth',growth===null?'—':growth.toFixed(1)+'%']].map(([k,v])=>'<div class="panel"><small>'+k+'</small><div class="num">'+v+'</div></div>').join('');
@@ -129,6 +131,9 @@ let anchor=$('kpis');anchor.before(...panels);
 function activate(i){panels.forEach((p,j)=>p.hidden=j!==i);[...nav.children].forEach((b,j)=>b.setAttribute('aria-selected',String(i===j)))}
 views.forEach((name,i)=>{let b=document.createElement('button');b.textContent=name;b.setAttribute('aria-selected',String(i===0));b.onclick=()=>activate(i);nav.appendChild(b)});
 panels[0].appendChild($('kpis'));
+let targetPanel=document.createElement('section');targetPanel.className='panel wide';targetPanel.innerHTML='<h2>Revenue target tracker</h2><p>Set a target for the current filtered selection.</p><label>Revenue target (USD)<input id="targetValue" type="number" min="1" value="100000"></label><div id="targetText" aria-live="polite"></div><div class="target-progress"><i id="targetBar"></i></div>';panels[0].appendChild(targetPanel);
+function updateTarget(s){let t=Number($('targetValue').value);let ratio=t>0?100*s/t:0;$('targetText').textContent=t>0?ratio.toFixed(1)+'% achieved · '+money(Math.max(0,t-s))+' remaining':'Enter a positive target';$('targetBar').style.width=Math.min(100,Math.max(0,ratio))+'%'}
+$('targetValue').oninput=()=>updateTarget(sum(filtered,'sales'));
 function move(id,i){let el=$(id);let section=el.closest('section');panels[i].appendChild(section)}
 // Move individual chart panels out of their original grids.
 ['mix','monthly','products','pareto','hist'].forEach(id=>move(id,1));
@@ -161,5 +166,39 @@ groups.forEach(([name,items])=>{let q=document.createElement('div');q.className=
 let d=$('drill');d.replaceChildren();regions.forEach(e=>{let b=document.createElement('button');b.textContent=e.k+' · '+money(e.sales);b.onclick=()=>drill('region',e.k,3);d.appendChild(b)});
 }
 panels.slice(1).forEach(p=>{let grid=document.createElement('div');grid.className='charts';let items=[...p.children].slice(1).filter(e=>!e.classList.contains('wide'));if(items.length){p.appendChild(grid);grid.append(...items)}});
-fetch('data/retail_sales.csv').then(r=>{if(!r.ok)throw Error();return r.text()}).then(t=>{let lines=t.trim().split(/\r?\n/),h=lines.shift().split(',');rows=lines.map(l=>Object.fromEntries(l.split(',').map((v,i)=>[h[i],v])));for(let k of keys){let vals=[...new Set(rows.map(r=>value(r,k)))].sort();let label=document.createElement('label');label.textContent=k[0].toUpperCase()+k.slice(1);let el=document.createElement('select');el.id='f'+k;el.innerHTML='<option value="">All</option>'+vals.map(v=>'<option>'+v+'</option>').join('');el.onchange=render;label.appendChild(el);$('filters').prepend(label)}render()}).catch(()=>{$('status').textContent='Could not load dataset. Check the data file and serve the project over HTTP.'});
+
+const required=['order_id','date','region','category','product','sales','profit','discount'];
+function parseCsv(t){
+ t=t.replace(/^\uFEFF/,'');let out=[],row=[],field='',quoted=false;
+ for(let i=0;i<t.length;i++){let c=t[i];if(quoted){if(c==='"'){if(t[i+1]==='"'){field+='"';i++}else quoted=false}else field+=c}
+ else if(c==='"'){if(field)throw Error('Unexpected quote');quoted=true}
+ else if(c===','){row.push(field.trim());field=''}
+ else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;row.push(field.trim());if(row.some(Boolean))out.push(row);row=[];field=''}
+ else field+=c}
+ if(quoted)throw Error('Unclosed quote');row.push(field.trim());if(row.some(Boolean))out.push(row);return out
+}
+function validate(t){
+ let data=parseCsv(t),h=data.shift()||[];if(!required.every(k=>h.includes(k)))throw Error('Missing required columns: '+required.filter(k=>!h.includes(k)).join(', '));
+ if(data.length>50000)throw Error('Limit is 50,000 rows');
+ let valid=[],bad=0,dup=0,seen=new Set();
+ for(let a of data){let r=Object.fromEntries(h.map((k,i)=>[k,a[i]||'']));let date=r.date,dt=new Date(date+'T00:00:00Z');
+ let unsafe=required.some(k=>/[<>&]/.test(r[k]||''));
+ if(a.length!==h.length||unsafe||required.some(k=>!r[k])||!/^\d{4}-\d{2}-\d{2}$/.test(date)||isNaN(dt.getTime())||dt.toISOString().slice(0,10)!==date||['sales','profit','discount'].some(k=>!Number.isFinite(Number(r[k])))||Number(r.sales)<0||Number(r.discount)<0||Number(r.discount)>=1){bad++;continue}
+ let key=JSON.stringify(required.map(k=>r[k]));if(seen.has(key)){dup++;continue}seen.add(key);valid.push(Object.fromEntries(required.map(k=>[k,r[k]])));
+ }
+ return {valid,bad,dup,total:data.length}
+}
+function loadDataset(result,label){
+ if(!result.valid.length)throw Error('No valid rows found');
+ rows=result.valid;
+ keys.forEach(k=>{let el=$('f'+k);if(!el){let label=document.createElement('label');label.textContent=k[0].toUpperCase()+k.slice(1);el=document.createElement('select');el.id='f'+k;el.onchange=render;label.appendChild(el);$('filters').prepend(label)}
+ el.replaceChildren(new Option('All',''));[...new Set(rows.map(r=>value(r,k)))].sort().forEach(v=>el.add(new Option(v,v)));});
+ $('search').value='';$('sort').value='date';
+ $('uploadStatus').textContent=label+' · '+rows.length+' valid rows';
+ $('quality').replaceChildren();[['Rows read',result.total],['Valid rows',rows.length],['Invalid rows excluded',result.bad],['Exact duplicates excluded',result.dup]].forEach(([k,v])=>{let el=document.createElement('div');el.textContent=k+': '+v;$('quality').appendChild(el)});
+ render()
+}
+$('uploadCsv').onchange=async e=>{let file=e.target.files[0];if(!file)return;try{if(file.size>10*1024*1024)throw Error('File exceeds 10 MB');let result=validate(await file.text());loadDataset(result,'Uploaded: '+file.name)}catch(err){$('uploadStatus').textContent='Import failed: '+err.message+'. Previous dataset retained.'}finally{e.target.value=''}};
+$('restoreData').onclick=()=>{if(demoRows.length)loadDataset(demoRows,'Demo dataset')};
+fetch('data/retail_sales.csv').then(r=>{if(!r.ok)throw Error();return r.text()}).then(t=>{demoRows=validate(t);if(!rows.length)loadDataset(demoRows,'Demo dataset')}).catch(()=>{$('status').textContent='Could not load demo dataset. Upload a CSV or check the data file.'});
 </script></body></html>
