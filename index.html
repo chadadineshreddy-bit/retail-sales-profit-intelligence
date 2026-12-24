@@ -668,4 +668,37 @@ try{regionalInsights(filtered)}catch(e){console.warn('Regional insights',e)}
  const clear=document.createElement('button');clear.type='button';clear.textContent='Clear history';clear.onclick=()=>answerBox.replaceChildren();$('assistantSuggestions').appendChild(clear);
 })();
 </script>
+<script>
+(function(){
+ const previous=answerQuestion;
+ const pct=(a,b)=>b>0?(100*a/b).toFixed(1)+'%':'N/A';
+ const suggestions=['Which products have the lowest margins?','Where are losses concentrated?','What if we break even on loss-making rows?','Which region has the highest average order value?','Which months have the most revenue?'];
+ answerQuestion=function(q){
+  const t=q.toLowerCase(),rs=filtered;
+  if(!rs.length)return 'No matching orders. Change the dashboard filters.';
+  if(/break.even|recover|what if/.test(t)){
+   const loss=rs.filter(r=>r.profit<0),p=sum(rs,'profit'),s=sum(rs,'sales'),recovery=-sum(loss,'profit');
+   return 'If all '+loss.length+' negative-profit rows reached zero profit with revenue unchanged, total profit would increase by '+money(recovery)+' from '+money(p)+' to '+money(p+recovery)+'. Margin would move from '+pct(p,s)+' to '+pct(p+recovery,s)+'. This is a hypothetical scenario, not a forecast; it excludes implementation costs.';
+  }
+  if(/lowest margin|worst margin/.test(t)){
+   const g=group(rs,r=>r.product).filter(g=>g.sales>0).sort((a,b)=>a.profit/a.sales-b.profit/b.sales).slice(0,3);
+   return g.length?'Lowest product margins: '+g.map(x=>x.k+' ('+pct(x.profit,x.sales)+', '+money(x.sales)+' revenue)').join('; ')+'. Check volume before changing prices.':'No products with positive revenue.';
+  }
+  if(/concentrated|concentration of losses|where.*losses/.test(t)){
+   const loss=rs.filter(r=>r.profit<0),g=group(loss,r=>r.region).sort((a,b)=>a.profit-b.profit);
+   return g.length?'Losses by region: '+g.map(x=>x.k+' '+money(x.profit)+' ('+pct(-x.profit,-sum(loss,'profit'))+' of total losses)').join('; ')+'. Review product mix and discounts.':'No loss-making rows found.';
+  }
+  if(/average order|order value/.test(t)){
+   const g=group(rs,r=>r.region).sort((a,b)=>b.sales/b.n-a.sales/a.n);
+   return 'Average revenue per row by region: '+g.map(x=>x.k+' '+money(x.sales/x.n)).join('; ')+'. This is a row-level average, not necessarily an order-level average.';
+  }
+  if(/most revenue|best month|peak month/.test(t)){
+   const g=group(rs,r=>r.date.slice(0,7)).sort((a,b)=>b.sales-a.sales).slice(0,3);
+   return 'Top revenue months: '+g.map(x=>x.k+' '+money(x.sales)+' (profit '+money(x.profit)+')').join('; ')+'. Check whether each month has complete data.';
+  }
+  return previous(q);
+ };
+ suggestions.forEach(q=>{const b=document.createElement('button');b.type='button';b.textContent=q;b.onclick=()=>ask(q);$('assistantSuggestions').appendChild(b)});
+})();
+</script>
 </body></html>
