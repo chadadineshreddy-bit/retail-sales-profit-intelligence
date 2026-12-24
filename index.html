@@ -225,6 +225,7 @@ if(rs.length){insights.push('Highest revenue region: '+regions[0].k+' ('+money(r
 $('insights').innerHTML=insights.map(t=>'<li>'+t+'</li>').join('');
 $('lossSummary').textContent=loss.length+' orders · Total loss: '+money(sum(loss,'profit'))+' · Showing up to 20 largest losses';
 buildReport();
+try{opportunityAnalysis(rs)}catch(e){console.warn('Opportunity analysis',e)}
 $('lossRows').innerHTML=loss.sort((a,b)=>Number(a.profit)-Number(b.profit)).slice(0,20).map(r=>'<tr><td>'+r.order_id+'</td><td>'+r.date+'</td><td>'+r.region+'</td><td>'+r.product+'</td><td>'+money(Number(r.sales))+'</td><td class="negative">'+money(Number(r.profit))+'</td></tr>').join('');
 }
 $('reset').onclick=()=>{keys.forEach(k=>$('f'+k).value='');$('search').value='';$('sort').value='date';render()};
@@ -363,4 +364,24 @@ function loadEmbeddedDemo(){
 }
 loadEmbeddedDemo();
 $('restoreData').onclick=()=>{if(demoRows.valid.length)loadDataset(demoRows,'Demo dataset · embedded')};
-</script></body></html>
+</script>
+<section id="opportunityPanel" class="panel wide"><h2>Profit opportunity analysis</h2><p>Filtered results by category. Compare revenue, margin and loss-making orders.</p><div id="opportunityResults"></div></section>
+<script>
+function opportunityAnalysis(rs){
+ const el=document.getElementById('opportunityResults');
+ if(!el)return;
+ if(!rs.length){el.textContent='No matching orders. Reset filters to see opportunities.';return}
+ const groups=group(rs,r=>r.category).sort((a,b)=>a.profit-b.profit);
+ const table=document.createElement('table');
+ const head=table.createTHead().insertRow();
+ ['Category','Revenue','Profit','Margin','Loss orders'].forEach(v=>{let th=document.createElement('th');th.textContent=v;head.appendChild(th)});
+ const body=table.createTBody();
+ groups.forEach(g=>{let tr=body.insertRow();let loss=rs.filter(r=>r.category===g.k&&Number(r.profit)<0).length;
+ [g.k,money(g.sales),money(g.profit),g.sales?(100*g.profit/g.sales).toFixed(1)+'%':'—',loss].forEach(v=>tr.insertCell().textContent=v)});
+ const wrap=document.createElement('div');wrap.style.overflowX='auto';wrap.appendChild(table);
+ const note=document.createElement('p');const weakest=groups[0];note.textContent='Lowest total profit category: '+weakest.k+' ('+money(weakest.profit)+'). Compare order volume and margin before taking action.';
+ el.replaceChildren(note,wrap);
+}
+opportunityAnalysis(filtered);
+</script>
+</body></html>
