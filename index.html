@@ -125,7 +125,7 @@ body .navtabs button[aria-selected="true"]{color:white}
 }
 @media screen and (max-width:760px){body{background-attachment:scroll}body header{padding:10px 2px}}
 </style>
-<style>header:has(#appearance){display:flex;align-items:center;justify-content:space-between;gap:12px}#appearance{width:40px;height:40px;display:grid;place-items:center;border-radius:50%;padding:0;font-size:23px;line-height:1;background:var(--control);color:var(--ink);border:1px solid var(--border);box-shadow:0 2px 10px rgba(80,70,160,.15);cursor:pointer;flex-shrink:0}#appearance:focus-visible{outline:2px solid var(--accent);outline-offset:3px}@media print{#appearance{display:none!important}}</style></head><body data-theme="light"><main>
+<style>header:has(#appearance){display:flex;align-items:center;justify-content:space-between;gap:12px}#appearance{width:40px;height:40px;display:grid;place-items:center;border-radius:50%;padding:0;font-size:23px;line-height:1;background:var(--control);color:var(--ink);border:1px solid var(--border);box-shadow:0 2px 10px rgba(80,70,160,.15);cursor:pointer;flex-shrink:0}#appearance:focus-visible{outline:2px solid var(--accent);outline-offset:3px}@media print{#appearance{display:none!important}}</style><style>.assistant-input,.compare-controls{display:flex;gap:10px;flex-wrap:wrap;align-items:end}.assistant-input input{flex:1;min-width:180px}.assistant-entry{border:1px solid var(--border);border-radius:12px;padding:12px;margin-top:10px;background:var(--control)}.assistant-entry p{margin-bottom:0}.compare-controls label{flex:1;min-width:140px}#periodResult table{margin:12px 0}#assistantSuggestions{position:static;background:transparent;padding:8px 0;flex-wrap:wrap}#assistantSuggestions button{font-size:13px;white-space:normal}</style></head><body data-theme="light"><main>
 <header><div><h1>RetailIQ</h1><p>Retail Sales &amp; Profit Intelligence · Synthetic data</p></div><button id="appearance" type="button" aria-label="Switch to dark theme" title="Switch to dark theme"><span aria-hidden="true">☾</span></button></header>
 <nav class="navtabs" id="nav" aria-label="Dashboard views"></nav><div class="mobile-nav"><label for="mobileView">Dashboard view</label><select id="mobileView" aria-label="Dashboard view"></select></div><div class="toolbar" id="filters"><button id="reset">Reset filters</button><button id="export">Export filtered CSV</button></div><div id="status" role="status"></div>
 <section class="panel wide"><h2>Dataset workspace</h2><p>Upload a CSV with order_id, date (YYYY-MM-DD), region, category, product, sales, profit, discount (0–1). Optional: customer_id for customer segmentation. Files stay in this browser session.</p><div class="upload-tools"><label class="csv-import" for="uploadCsv">Import CSV<input id="uploadCsv" type="file" accept=".csv,text/csv"></label><button id="restoreData" type="button">Restore demo data</button></div><p id="uploadStatus" role="status">Using demo dataset.</p><div id="quality" class="quality-grid"></div></section>
@@ -332,7 +332,7 @@ $('lossRows').innerHTML=loss.sort((a,b)=>Number(a.profit)-Number(b.profit)).slic
 $('reset').onclick=()=>{keys.forEach(k=>$('f'+k).value='');$('search').value='';$('sort').value='date';render()};
 $('export').onclick=()=>{let header=['order_id','date','region','category','product','sales','profit','discount'];let csv=[header.join(','),...filtered.map(r=>header.map(k=>r[k]).join(','))].join('\n');let url=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));let a=document.createElement('a');a.href=url;a.download='retailiq-filtered.csv';a.click();URL.revokeObjectURL(url)};
 const nav=$('nav'),main=document.querySelector('main');
-const views=['Executive overview','Sales analytics','Profit analytics','Regional analytics','Forecasting','Transactions','Scenario lab','Executive report','Growth & customers'];
+const views=['Executive overview','Sales analytics','Profit analytics','Regional analytics','Forecasting','Transactions','Scenario lab','Executive report','Growth & customers','Business assistant','Period comparison'];
 const panels=views.map((name,i)=>{let p=document.createElement('div');p.className='view';p.id='view'+i;p.hidden=i!==0;let h=document.createElement('h2');h.className='viewtitle';h.textContent=name;p.appendChild(h);return p});
 let anchor=$('kpis');anchor.before(...panels);
 function activate(i){$('mobileView').value=String(i);panels.forEach((p,j)=>p.hidden=j!==i);[...nav.children].forEach((b,j)=>b.setAttribute('aria-selected',String(i===j)))}
@@ -464,6 +464,77 @@ function loadEmbeddedDemo(){
  try{demoRows=validate(embeddedDemoCsv);loadDataset(demoRows,'Demo dataset · embedded');}
  catch(err){$('status').textContent='Dashboard data error: '+err.message;}
 }
+
+const assistantPanel=document.createElement('section');
+assistantPanel.className='panel wide';
+assistantPanel.innerHTML='<h2>Business insights assistant</h2><p>Local, rule-based answers from the currently filtered dataset. No AI API or external service is used.</p><div id="assistantSuggestions" class="toolbar"></div><form id="assistantForm"><label for="assistantQuestion">Ask about your data</label><div class="assistant-input"><input id="assistantQuestion" placeholder="Ask about profit, regions, products or discounts" required><button type="submit">Ask</button></div></form><div id="assistantHistory" aria-live="polite"></div>';
+panels[9].appendChild(assistantPanel);
+const prompts=['Why did profit decrease?','Which region is underperforming?','Which products should we promote?','Are discounts reducing profitability?'];
+const answerBox=$('assistantHistory');
+function answerQuestion(q){
+ const rs=filtered;if(!rs.length)return 'No matching orders. Reset or change the dashboard filters.';
+ const t=q.toLowerCase(),margin=e=>e.sales?100*e.profit/e.sales:null;
+ if(/discount|discou|pricing/.test(t)){
+  const low=rs.filter(r=>Number(r.discount)<.2),high=rs.filter(r=>Number(r.discount)>=.2);
+  if(!low.length||!high.length)return 'Both discount bands are needed to compare profitability.';
+  const a=100*sum(low,'profit')/sum(low,'sales'),b=100*sum(high,'profit')/sum(high,'sales');
+  if(!Number.isFinite(a)||!Number.isFinite(b))return 'A discount band has no positive revenue.';
+  return 'Orders with discounts of 20% or more have '+b.toFixed(1)+'% margin ('+high.length+' rows), versus '+a.toFixed(1)+'% ('+low.length+' rows) below 20%. Difference: '+(b-a).toFixed(1)+' percentage points. This is an association, not proof that discounts caused the difference.';
+ }
+ if(/region|underperform|geograph/.test(t)){
+  const g=group(rs,r=>r.region).filter(e=>e.sales>0).sort((a,b)=>margin(a)-margin(b));
+  if(!g.length)return 'No positive regional revenue to compare.';
+  return 'Lowest regional margin: '+g[0].k+' at '+margin(g[0]).toFixed(1)+'% on '+money(g[0].sales)+' revenue and '+money(g[0].profit)+' profit. Check volume and product mix before changing strategy.';
+ }
+ if(/product|promot|recommend/.test(t)){
+  const g=group(rs,r=>r.product).filter(e=>e.sales>0&&e.profit>0).sort((a,b)=>b.profit-a.profit).slice(0,3);
+  return g.length?'Top profitable products to evaluate for promotion: '+g.map(e=>e.k+' ('+money(e.profit)+' profit, '+margin(e).toFixed(1)+'% margin)').join('; ')+'. Validate inventory and incremental promotion costs first.':'No profitable products in the current selection.';
+ }
+ if(/profit|decreas|month|revenue/.test(t)){
+  const m=group(rs,r=>r.date.slice(0,7)).sort((a,b)=>a.k.localeCompare(b.k));
+  if(m.length<2)return 'At least two months are needed for a profit comparison.';
+  const b=m.at(-1),a=m.at(-2),delta=b.profit-a.profit;
+  const catsA=group(rs.filter(r=>r.date.startsWith(a.k)),r=>r.category),catsB=group(rs.filter(r=>r.date.startsWith(b.k)),r=>r.category);
+  const names=[...new Set([...catsA,...catsB].map(e=>e.k))];
+  const changes=names.map(k=>({k,d:(catsB.find(e=>e.k===k)?.profit||0)-(catsA.find(e=>e.k===k)?.profit||0)})).sort((a,b)=>a.d-b.d);
+  return 'From '+a.k+' to '+b.k+', profit changed by '+money(delta)+' ('+money(a.profit)+' → '+money(b.profit)+'). Largest category decrease: '+(changes[0]?.d<0?changes[0].k+' ('+money(changes[0].d)+')':'none')+'. Revenue changed by '+money(b.sales-a.sales)+'. These are observed contributions, not proven causes; months may be incomplete.';
+ }
+ return 'Try a question about profit changes, regional performance, product promotions or discount margins.';
+}
+function ask(q){const entry=document.createElement('div');entry.className='assistant-entry';const h=document.createElement('strong');h.textContent=q;const p=document.createElement('p');p.textContent=answerQuestion(q);entry.append(h,p);answerBox.prepend(entry);while(answerBox.children.length>8)answerBox.lastElementChild.remove();}
+prompts.forEach(q=>{const b=document.createElement('button');b.type='button';b.textContent=q;b.onclick=()=>ask(q);$('assistantSuggestions').appendChild(b)});
+$('assistantForm').onsubmit=e=>{e.preventDefault();let q=$('assistantQuestion').value.trim();if(q){ask(q);$('assistantQuestion').value=''}};
+const comparePanel=document.createElement('section');comparePanel.className='panel wide';
+comparePanel.innerHTML='<h2>Period comparison</h2><p>Compare two calendar months within the current dashboard filters. Missing months are not treated as zero.</p><div class="compare-controls"><label>Baseline month<select id="periodA"></select></label><label>Comparison month<select id="periodB"></select></label></div><div id="periodResult" aria-live="polite"></div>';
+panels[10].appendChild(comparePanel);
+function updatePeriods(){
+ const months=[...new Set(filtered.map(r=>r.date.slice(0,7)))].sort();
+ const a=$('periodA'),b=$('periodB'),oldA=a.value,oldB=b.value;
+ [a,b].forEach(el=>{el.replaceChildren();months.forEach(m=>el.add(new Option(m,m)))});
+ a.value=months.includes(oldA)?oldA:(months.at(-2)||months[0]||'');
+ b.value=months.includes(oldB)?oldB:(months.at(-1)||'');
+ drawPeriods();
+}
+function drawPeriods(){
+ const a=$('periodA').value,b=$('periodB').value,out=$('periodResult');out.replaceChildren();
+ if(!a||!b){out.textContent='No months available for these filters.';return}
+ const x=filtered.filter(r=>r.date.startsWith(a)),y=filtered.filter(r=>r.date.startsWith(b));
+ const stats=rs=>[sum(rs,'sales'),sum(rs,'profit'),new Set(rs.map(r=>r.order_id)).size];
+ const sx=stats(x),sy=stats(y);
+ const table=document.createElement('table'),head=table.createTHead().insertRow();
+ ['Metric',a,b,'Change'].forEach(v=>{let th=document.createElement('th');th.textContent=v;head.appendChild(th)});
+ const body=table.createTBody();
+ ['Revenue','Profit','Orders'].forEach((label,i)=>{let tr=body.insertRow(),base=sx[i],delta=sy[i]-base;let change=base>0?(100*delta/base).toFixed(1)+'%':base===0?'N/A (zero baseline)':'N/A (negative baseline)';[label,i<2?money(base):base,i<2?money(sy[i]):sy[i],(delta>0?'+':'')+(i<2?money(delta):delta)+' · '+change].forEach(v=>tr.insertCell().textContent=v)});
+ const wrap=document.createElement('div');wrap.style.overflowX='auto';wrap.appendChild(table);out.appendChild(wrap);
+ const regions=[...new Set([...x,...y].map(r=>r.region))].sort();
+ const rt=document.createElement('table'),rh=rt.createTHead().insertRow();['Region','Baseline revenue','Comparison revenue','Revenue change','Profit change'].forEach(v=>{let th=document.createElement('th');th.textContent=v;rh.appendChild(th)});
+ const rb=rt.createTBody();regions.forEach(k=>{let xx=x.filter(r=>r.region===k),yy=y.filter(r=>r.region===k),tr=rb.insertRow(),xs=sum(xx,'sales'),ys=sum(yy,'sales');[k,xx.length?money(xs):'No orders',yy.length?money(ys):'No orders',xs>0?((ys-xs)/xs*100).toFixed(1)+'%':'N/A',money(sum(yy,'profit')-sum(xx,'profit'))].forEach(v=>tr.insertCell().textContent=v)});
+ const rw=document.createElement('div');rw.style.overflowX='auto';rw.appendChild(rt);out.appendChild(rw);
+}
+$('periodA').onchange=drawPeriods;$('periodB').onchange=drawPeriods;
+const previousRender=render;
+render=function(){previousRender();updatePeriods();answerBox.replaceChildren()};
+
 loadEmbeddedDemo();
 $('restoreData').onclick=()=>{if(demoRows.valid.length)loadDataset(demoRows,'Demo dataset · embedded')};
 </script>
