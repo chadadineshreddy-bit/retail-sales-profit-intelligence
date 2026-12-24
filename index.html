@@ -1345,6 +1345,59 @@ body[data-theme="dark"] button:focus-visible{outline:2px solid #ffe2a0;outline-o
 body[data-theme="dark"] button:disabled{background:#303135;color:#a7a8ad;border-color:#414247;box-shadow:none}
 body[data-theme="dark"] .navtabs button[aria-selected="true"],body[data-theme="dark"] #quickFeatures button[aria-pressed="true"]{border-color:#fff0bd;box-shadow:0 0 16px #e8bd6570}
 body[data-theme="dark"] header #appearance{background:linear-gradient(145deg,#f6d992,#d4a447);color:#241b0c;border-color:#e8bd65}
+
+/* Final responsive layout pass */
+@media screen {
+ main,main *{min-width:0}
+ body{overflow-wrap:break-word}
+ body .view:not([hidden]){align-items:stretch}
+ body .view > .panel{max-width:100%}
+ body .view .wide,body .view .charts,body .view .cards{width:100%}
+ body .view .panel h2{overflow-wrap:anywhere}
+ body .view .panel :is(svg,canvas){max-width:100%}
+ body .view .panel table{width:100%}
+ body .view .panel :is(.rowlabel,.adv-row,.assistant-input,.compare-controls){flex-wrap:wrap}
+ body .view .panel .rowlabel{gap:6px}
+ body .view .panel :is(input,select,textarea){max-width:100%}
+ body .navtabs{gap:8px}
+ body .navtabs button{white-space:normal;text-align:center}
+ body #quickFeatures button{white-space:normal}
+ body #filters{gap:12px;align-items:end}
+ body #filters label{min-width:0}
+ body .upload-tools .csv-import{display:inline-flex;align-items:center;justify-content:center;position:relative}
+ body[data-theme="dark"] .upload-tools .csv-import{background:linear-gradient(145deg,#f6d992,#d4a447);color:#241b0c;border:1px solid #e8bd65}
+ body[data-theme="dark"] header p{color:var(--muted)}
+ body[data-theme="dark"] .navtabs button[aria-selected="true"]{color:#241b0c}
+ body .view .panel button{max-width:100%;white-space:normal}
+}
+@media screen and (min-width:761px){
+ body .navtabs{display:flex;flex-wrap:wrap;overflow:visible}
+ body .view > .panel{height:auto}
+}
+@media screen and (max-width:760px){
+ body{padding:12px}
+ body .view:not([hidden]){grid-template-columns:minmax(0,1fr);gap:12px}
+ body .view > .panel{padding:14px}
+ body .view > .viewtitle{margin:8px 0 0}
+ body .mobile-nav{position:sticky;top:0;background:var(--bg);z-index:6;padding:8px 0}
+ body .mobile-nav select{width:100%}
+ body #quickFeatures{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ body #quickFeatures button:first-child{grid-column:1/-1}
+ body #quickFeatures button{width:100%;min-height:44px;padding:8px}
+ body #filters{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ body #filters button{width:100%;white-space:normal}
+ body #overviewVisuals{grid-template-columns:minmax(0,1fr)}
+ body .view .panel .toolbar{display:flex;flex-wrap:wrap}
+ body .view .panel .toolbar button{flex:1 1 140px}
+ body .view .panel .wide,body .view .panel:has(table){overflow-x:auto}
+ body .view table{width:max-content;min-width:100%}
+ body .view .panel .assistant-input{display:grid;grid-template-columns:minmax(0,1fr)}
+ body .view .panel .assistant-input input,body .view .panel .assistant-input button{width:100%}
+}
+@media screen and (max-width:380px){
+ body #kpis{grid-template-columns:minmax(0,1fr)}
+ body #filters{grid-template-columns:minmax(0,1fr)}
+}
 </style>
 <script>
 (function(){
