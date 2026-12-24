@@ -66,9 +66,42 @@ body button:hover{box-shadow:0 0 12px rgba(var(--glow),.18)}
 .upload-tools .csv-import:focus-within,.upload-tools #restoreData:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 @media(max-width:480px){.upload-tools{display:grid;grid-template-columns:1fr}.upload-tools .csv-import,.upload-tools #restoreData{width:100%}}
 </style>
+<style>
+.mobile-nav{display:none}
+@media screen and (max-width:760px){
+body{padding:12px;background-attachment:scroll}
+main{min-width:0;width:100%}
+body header{padding:16px;align-items:center;flex-wrap:wrap;gap:12px;border-radius:16px}
+header h1{font-size:30px}header p{font-size:13px;line-height:1.4}
+#themeToggle{min-height:44px}
+body .navtabs{display:none}
+.mobile-nav{display:grid;grid-template-columns:1fr;gap:5px;position:sticky;top:0;z-index:6;background:var(--bg);padding:8px 0}
+.mobile-nav label{font-size:12px;font-weight:600}
+.mobile-nav select{width:100%;min-height:44px;font-size:16px}
+#filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:12px;margin:8px 0 12px}
+#filters label{min-width:0}#filters select{width:100%;min-width:0}
+#filters button{min-width:0;white-space:normal;font-size:13px;min-height:44px}
+body .panel{padding:14px;border-radius:14px}
+body .cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#kpis .panel{padding:12px;min-width:0}#kpis .num{font-size:clamp(17px,5vw,24px);overflow-wrap:anywhere}
+body .charts,#regionalInsights,.matrix{grid-template-columns:minmax(0,1fr);gap:12px}
+body .wide{margin:12px 0;overflow-x:auto}
+.quality-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.quality-grid div{overflow-wrap:anywhere;padding:8px;font-size:13px}
+.upload-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.upload-tools .csv-import,.upload-tools #restoreData{width:100%;min-width:0;white-space:normal;text-align:center;font-size:13px;padding:8px}
+.toolbar:not(#filters){gap:8px}.toolbar:not(#filters) label{flex:1 1 100%;min-width:0}
+.toolbar:not(#filters) input,.toolbar:not(#filters) select{width:100%;min-width:0}
+body input:not([type=file]),body select{font-size:16px}
+body table{white-space:nowrap}body th,body td{padding:9px 8px}
+.rowlabel{flex-wrap:wrap}
+body .view h2.viewtitle{font-size:22px;margin:14px 0 8px}
+}
+@media screen and (max-width:360px){.upload-tools{grid-template-columns:1fr}.quality-grid{grid-template-columns:1fr}}
+</style>
 </head><body data-theme="light"><main>
 <header><div><h1>RetailIQ</h1><p>Retail Sales &amp; Profit Intelligence · Synthetic data</p></div><button id="themeToggle" type="button">Dark mode</button></header>
-<nav class="navtabs" id="nav" aria-label="Dashboard views"></nav><div class="toolbar" id="filters"><button id="reset">Reset filters</button><button id="export">Export filtered CSV</button></div><div id="status" role="status"></div>
+<nav class="navtabs" id="nav" aria-label="Dashboard views"></nav><div class="mobile-nav"><label for="mobileView">Dashboard view</label><select id="mobileView" aria-label="Dashboard view"></select></div><div class="toolbar" id="filters"><button id="reset">Reset filters</button><button id="export">Export filtered CSV</button></div><div id="status" role="status"></div>
 <section class="panel wide"><h2>Dataset workspace</h2><p>Upload a CSV with order_id, date (YYYY-MM-DD), region, category, product, sales, profit, discount (0–1). Optional: customer_id for customer segmentation. Files stay in this browser session.</p><div class="upload-tools"><label class="csv-import" for="uploadCsv">Import CSV<input id="uploadCsv" type="file" accept=".csv,text/csv"></label><button id="restoreData" type="button">Restore demo data</button></div><p id="uploadStatus" role="status">Using demo dataset.</p><div id="quality" class="quality-grid"></div></section>
 <div class="cards" id="kpis"></div>
 <div class="charts"><section class="panel"><h2>Revenue mix by category</h2><div id="mix"></div></section><section class="panel"><h2>Monthly revenue</h2><div id="monthly"></div></section><section class="panel"><h2>Regional revenue</h2><div id="region"></div></section><section class="panel"><h2>Category profit</h2><div id="category"></div></section><section class="panel"><h2>Product revenue ranking</h2><div id="products"></div></section><section class="panel"><h2>Margin by discount</h2><div id="discounts"></div></section></div>
@@ -273,7 +306,8 @@ const nav=$('nav'),main=document.querySelector('main');
 const views=['Executive overview','Sales analytics','Profit analytics','Regional analytics','Forecasting','Transactions','Scenario lab','Executive report','Growth & customers'];
 const panels=views.map((name,i)=>{let p=document.createElement('div');p.className='view';p.id='view'+i;p.hidden=i!==0;let h=document.createElement('h2');h.className='viewtitle';h.textContent=name;p.appendChild(h);return p});
 let anchor=$('kpis');anchor.before(...panels);
-function activate(i){panels.forEach((p,j)=>p.hidden=j!==i);[...nav.children].forEach((b,j)=>b.setAttribute('aria-selected',String(i===j)))}
+function activate(i){$('mobileView').value=String(i);panels.forEach((p,j)=>p.hidden=j!==i);[...nav.children].forEach((b,j)=>b.setAttribute('aria-selected',String(i===j)))}
+views.forEach((name,i)=>{let option=document.createElement('option');option.value=String(i);option.textContent=name;$('mobileView').appendChild(option)});$('mobileView').onchange=e=>activate(Number(e.target.value));
 views.forEach((name,i)=>{let b=document.createElement('button');b.textContent=name;b.setAttribute('aria-selected',String(i===0));b.onclick=()=>activate(i);nav.appendChild(b)});
 panels[0].appendChild($('kpis'));
 let targetPanel=document.createElement('section');targetPanel.className='panel wide';targetPanel.innerHTML='<h2>Revenue target tracker</h2><p>Set a target for the current filtered selection.</p><label>Revenue target (USD)<input id="targetValue" type="number" min="1" value="100000"></label><div id="targetText" aria-live="polite"></div><div class="target-progress"><i id="targetBar"></i></div>';panels[0].appendChild(targetPanel);
