@@ -18,7 +18,7 @@ body svg text{fill:var(--muted)}body input[type=range]{accent-color:var(--accent
 </style></head><body data-theme="light"><main>
 <header><div><h1>RetailIQ</h1><p>Retail Sales &amp; Profit Intelligence · Synthetic data</p></div><button id="themeToggle" type="button">Dark mode</button></header>
 <nav class="navtabs" id="nav" aria-label="Dashboard views"></nav><div class="toolbar" id="filters"><button id="reset">Reset filters</button><button id="export">Export filtered CSV</button></div><div id="status" role="status"></div>
-<section class="panel wide"><h2>Dataset workspace</h2><p>Upload a CSV with order_id, date (YYYY-MM-DD), region, category, product, sales, profit, discount (0–1). Files stay in this browser session.</p><div class="upload-tools"><label>Import CSV<input id="uploadCsv" type="file" accept=".csv,text/csv"></label><button id="restoreData">Restore demo data</button></div><p id="uploadStatus" role="status">Using demo dataset.</p><div id="quality" class="quality-grid"></div></section>
+<section class="panel wide"><h2>Dataset workspace</h2><p>Upload a CSV with order_id, date (YYYY-MM-DD), region, category, product, sales, profit, discount (0–1). Optional: customer_id for customer segmentation. Files stay in this browser session.</p><div class="upload-tools"><label>Import CSV<input id="uploadCsv" type="file" accept=".csv,text/csv"></label><button id="restoreData">Restore demo data</button></div><p id="uploadStatus" role="status">Using demo dataset.</p><div id="quality" class="quality-grid"></div></section>
 <div class="cards" id="kpis"></div>
 <div class="charts"><section class="panel"><h2>Revenue mix by category</h2><div id="mix"></div></section><section class="panel"><h2>Monthly revenue</h2><div id="monthly"></div></section><section class="panel"><h2>Regional revenue</h2><div id="region"></div></section><section class="panel"><h2>Category profit</h2><div id="category"></div></section><section class="panel"><h2>Product revenue ranking</h2><div id="products"></div></section><section class="panel"><h2>Margin by discount</h2><div id="discounts"></div></section></div>
 <section class="panel wide"><h2>Regional sales heatmap</h2><p>Monthly revenue by region · brighter cells indicate higher sales.</p><div id="heatmap" style="overflow:auto"></div></section>
@@ -109,7 +109,7 @@ function render(){
 filtered=rows.filter(r=>keys.every(k=>!$('f'+k).value||value(r,k)===$('f'+k).value));
 page=0;explorer();let rs=filtered,s=sum(rs,'sales'),p=sum(rs,'profit'),loss=rs.filter(r=>Number(r.profit)<0);
 let months=group(rs,r=>r.date.slice(0,7)).sort((a,b)=>a.k.localeCompare(b.k));
-updateTarget(s);forecast(months);let latest=months.at(-1),prev;
+updateTarget(s);customerAnalysis(rs);forecast(months);let latest=months.at(-1),prev;
 if(latest){let d=new Date(latest.k+'-01T00:00:00Z');d.setUTCMonth(d.getUTCMonth()-1);prev=months.find(m=>m.k===d.toISOString().slice(0,7))}
 let growth=prev&&prev.sales?100*(latest.sales-prev.sales)/prev.sales:null;
 $('kpis').innerHTML=[['Orders',rs.length],['Revenue',money(s)],['Profit',money(p)],['Margin',pct(p,s)],['Avg order value',rs.length?money(s/rs.length):'—'],['Loss-making orders',loss.length],['Latest month growth',growth===null?'—':growth.toFixed(1)+'%']].map(([k,v])=>'<div class="panel"><small>'+k+'</small><div class="num">'+v+'</div></div>').join('');
@@ -140,6 +140,21 @@ function move(id,i){let el=$(id);let section=el.closest('section');panels[i].app
 ['category','discounts','profitTrend','scatter','lossRows'].forEach(id=>move(id,2));
 ['region','heatmap','regionMargin'].forEach(id=>move(id,3));
 move('insights',0);move('scorecard',0);move('transactions',5);
+let customerPanel=document.createElement('section');customerPanel.className='panel wide';customerPanel.innerHTML='<h2>Customer segmentation · RFM</h2><p>Recency, frequency and monetary value for the current filters. Requires customer_id. Recency is measured from the latest selected order date; frequency counts distinct order IDs.</p><div id="customerSummary"></div><div id="customerSegments"></div><div style="overflow:auto"><table><thead><tr><th>Customer</th><th>Days since last order</th><th>Orders</th><th>Revenue</th><th>R/F/M score</th><th>Segment</th></tr></thead><tbody id="customerRows"></tbody></table></div>';panels[0].appendChild(customerPanel);
+function customerAnalysis(rs){
+ let summary=$('customerSummary'),seg=$('customerSegments'),body=$('customerRows');seg.replaceChildren();body.replaceChildren();
+ if(!rs.length||rs.some(r=>!r.customer_id)){summary.textContent='Customer segmentation needs customer_id on every selected row. Upload a CSV with this optional column.';return}
+ let latest=Math.max(...rs.map(r=>Date.parse(r.date+'T00:00:00Z'))),g=new Map();
+ rs.forEach(r=>{let c=g.get(r.customer_id)||{id:r.customer_id,last:0,orders:new Set(),sales:0};c.last=Math.max(c.last,Date.parse(r.date+'T00:00:00Z'));c.orders.add(r.order_id);c.sales+=Number(r.sales);g.set(c.id,c)});
+ let a=[...g.values()].map(c=>({...c,days:Math.round((latest-c.last)/86400000),freq:c.orders.size}));
+ function score(v,values,lower){let less=values.filter(x=>x<v).length,equal=values.filter(x=>x===v).length;let rank=(less+(equal-1)/2)/Math.max(1,values.length-1);return values.length===1?3:Math.min(5,Math.max(1,1+Math.round(4*(lower?1-rank:rank))))}
+ let ds=a.map(c=>c.days),fs=a.map(c=>c.freq),ms=a.map(c=>c.sales),counts=new Map();
+ a.forEach(c=>{let R=score(c.days,ds,true),F=score(c.freq,fs,false),M=score(c.sales,ms,false);c.score=[R,F,M].join('/');c.segment=R>=4&&F>=4&&M>=4?'Champions':R<=2&&F>=3?'At risk':F>=4?'Frequent':R>=4?'Recent':'Other';counts.set(c.segment,(counts.get(c.segment)||0)+1)});
+ summary.textContent=a.length+' customers · Relative rank scores 1–5; higher is better. Ties share scores.';
+ counts.forEach((n,k)=>{let p=document.createElement('p');p.textContent=k+' · '+n+' ('+(100*n/a.length).toFixed(1)+'%)';seg.appendChild(p)});
+ a.sort((x,y)=>y.sales-x.sales).slice(0,100).forEach(c=>{let tr=document.createElement('tr');[c.id,c.days,c.freq,money(c.sales),c.score,c.segment].forEach(v=>{let td=document.createElement('td');td.textContent=v;tr.appendChild(td)});body.appendChild(tr)});
+ if(a.length>100)summary.textContent+=' · Showing top 100 by revenue.';
+}
 let forecastPanel=document.createElement('section');forecastPanel.className='panel wide';forecastPanel.innerHTML='<h2>Next month revenue estimate</h2><div id="forecast"></div>';panels[4].appendChild(forecastPanel);
 let scenarioPanel=document.createElement('section');scenarioPanel.className='panel wide';scenarioPanel.innerHTML='<h2>What-if simulator</h2><p>Assumes constant unit cost and independent price, discount and volume changes. No demand elasticity or fixed-cost model.</p><div class="scenario"><label>Price change <output id="priceOut"></output><input id="price" type="range" min="-30" max="50" value="0"></label><label>Discount change (percentage points) <output id="discOut"></output><input id="disc" type="range" min="-20" max="30" value="0"></label><label>Volume change <output id="volOut"></output><input id="vol" type="range" min="-50" max="100" value="0"></label><button id="scenarioReset">Reset scenario</button><div id="scenarioResult"></div></div>';panels[6].appendChild(scenarioPanel);
 let matrixPanel=document.createElement('section');matrixPanel.className='panel wide';matrixPanel.innerHTML='<h2>Product performance matrix</h2><p>High means at or above the median product revenue or margin in the current selection. Select a product to explore its transactions.</p><div id="matrix"></div>';panels[1].appendChild(matrixPanel);
@@ -184,7 +199,7 @@ function validate(t){
  for(let a of data){let r=Object.fromEntries(h.map((k,i)=>[k,a[i]||'']));let date=r.date,dt=new Date(date+'T00:00:00Z');
  let unsafe=required.some(k=>/[<>&]/.test(r[k]||''));
  if(a.length!==h.length||unsafe||required.some(k=>!r[k])||!/^\d{4}-\d{2}-\d{2}$/.test(date)||isNaN(dt.getTime())||dt.toISOString().slice(0,10)!==date||['sales','profit','discount'].some(k=>!Number.isFinite(Number(r[k])))||Number(r.sales)<0||Number(r.discount)<0||Number(r.discount)>=1){bad++;continue}
- let key=JSON.stringify(required.map(k=>r[k]));if(seen.has(key)){dup++;continue}seen.add(key);valid.push(Object.fromEntries(required.map(k=>[k,r[k]])));
+ let key=JSON.stringify(required.map(k=>r[k]));if(seen.has(key)){dup++;continue}seen.add(key);valid.push({...Object.fromEntries(required.map(k=>[k,r[k]])),customer_id:r.customer_id||''});
  }
  return {valid,bad,dup,total:data.length}
 }
