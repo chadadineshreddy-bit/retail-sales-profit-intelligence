@@ -225,6 +225,7 @@ if(rs.length){insights.push('Highest revenue region: '+regions[0].k+' ('+money(r
 $('insights').innerHTML=insights.map(t=>'<li>'+t+'</li>').join('');
 $('lossSummary').textContent=loss.length+' orders · Total loss: '+money(sum(loss,'profit'))+' · Showing up to 20 largest losses';
 buildReport();
+try{regionalInsights(rs)}catch(e){console.warn('Regional insights',e)}
 try{opportunityAnalysis(rs)}catch(e){console.warn('Opportunity analysis',e)}
 $('lossRows').innerHTML=loss.sort((a,b)=>Number(a.profit)-Number(b.profit)).slice(0,20).map(r=>'<tr><td>'+r.order_id+'</td><td>'+r.date+'</td><td>'+r.region+'</td><td>'+r.product+'</td><td>'+money(Number(r.sales))+'</td><td class="negative">'+money(Number(r.profit))+'</td></tr>').join('');
 }
@@ -383,5 +384,37 @@ function opportunityAnalysis(rs){
  el.replaceChildren(note,wrap);
 }
 opportunityAnalysis(filtered);
+</script>
+
+<script>
+function regionalInsights(rs){
+ const el=document.getElementById('regionalInsights');if(!el)return;
+ el.replaceChildren();
+ if(!rs.length){el.textContent='No matching orders. Reset filters to view regional analysis.';return}
+ const regions=group(rs,r=>r.region).sort((a,b)=>b.sales-a.sales);
+ const total=sum(rs,'sales');
+ const make=(tag,txt)=>{const n=document.createElement(tag);if(txt!==undefined)n.textContent=txt;return n};
+ const panel=(title)=>{let n=make('section');n.className='panel wide';n.append(make('h2',title));el.append(n);return n};
+ const table=(parent,headers,rows)=>{let wrap=make('div');wrap.style.overflowX='auto';let t=make('table'),h=t.createTHead().insertRow();headers.forEach(v=>h.append(make('th',v)));let b=t.createTBody();rows.forEach(row=>{let tr=b.insertRow();row.forEach(v=>tr.insertCell().textContent=v)});wrap.append(t);parent.append(wrap)};
+ const margin=g=>g.sales?100*g.profit/g.sales:null;
+ const fmt=n=>n===null?'—':n.toFixed(1)+'%';
+ const loss=g=>rs.filter(r=>r.region===g.k&&Number(r.profit)<0).length;
+ const p=panel('Regional scorecard');
+ table(p,['Region','Revenue','Profit','Margin','Revenue share','Orders','Loss orders','Avg order'],regions.map(g=>[g.k,money(g.sales),money(g.profit),fmt(margin(g)),total?fmt(100*g.sales/total):'—',g.n,loss(g),g.n?money(g.sales/g.n):'—']));
+ const q=panel('Regional revenue share');
+ regions.forEach(g=>{let row=make('div');row.className='rowlabel';row.append(make('span',g.k),make('span',total?fmt(100*g.sales/total):'—'));let track=make('div');track.className='track';let bar=make('div');bar.className='bar';bar.style.width=(total?100*g.sales/total:0)+'%';bar.style.background='#45c5bb';track.append(bar);q.append(row,track)});
+ const t=panel('Regional category breakdown');
+ table(t,['Region','Category','Revenue','Profit','Margin'],regions.flatMap(g=>group(rs.filter(r=>r.region===g.k),r=>r.category).sort((a,b)=>b.sales-a.sales).map(c=>[g.k,c.k,money(c.sales),money(c.profit),fmt(margin(c))])));
+ const m=panel('Regional monthly trends');
+ const months=[...new Set(rs.map(r=>r.date.slice(0,7)))].sort();
+ const label=make('label','Region '),sel=make('select');regions.forEach(g=>sel.add(new Option(g.k,g.k)));label.append(sel);m.append(label);
+ const target=make('div');m.append(target);
+ const draw=()=>{target.replaceChildren();const data=group(rs.filter(r=>r.region===sel.value),r=>r.date.slice(0,7));const by=new Map(data.map(g=>[g.k,g]));table(target,['Month','Revenue','Profit','Orders'],months.map(k=>{let g=by.get(k);return [k,g?money(g.sales):'—',g?money(g.profit):'—',g?g.n:0]}))};sel.onchange=draw;draw();
+ const insight=panel('Regional insights');
+ let top=regions[0],best=[...regions].sort((a,b)=>b.profit-a.profit)[0],worst=[...regions].sort((a,b)=>loss(b)/b.n-loss(a)/a.n)[0];
+ insight.append(make('p','Highest revenue: '+top.k+' · '+money(top.sales)),make('p','Highest total profit: '+best.k+' · '+money(best.profit)),make('p','Highest loss-order rate: '+worst.k+' · '+fmt(100*loss(worst)/worst.n)+'. Review volume and margin before acting.'));
+}
+const regionalExtra=document.createElement('div');regionalExtra.id='regionalInsights';panels[3].appendChild(regionalExtra);
+try{regionalInsights(filtered)}catch(e){console.warn('Regional insights',e)}
 </script>
 </body></html>
