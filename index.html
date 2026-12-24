@@ -194,6 +194,13 @@ body .navtabs button[aria-selected="true"]{color:white}
 @media (hover:hover) and (prefers-reduced-motion:no-preference) {
  body .panel:hover {box-shadow:0 8px 24px rgba(var(--glow),.19),inset 0 1px 0 rgba(255,255,255,.18)}
 }
+</style><style>
+/* RetailIQ masthead */
+body header{isolation:isolate;position:relative;overflow:hidden;min-height:116px;padding:clamp(20px,3vw,34px);border-radius:20px;background:radial-gradient(ellipse at 78% -70%,#8070d9 0%,transparent 58%),linear-gradient(110deg,#17223c 0%,#252b53 58%,#38336a 100%);border:1px solid #56537d;box-shadow:0 8px 24px rgba(28,29,65,.16);color:#fff;align-items:center}
+body header::before{content:"";position:absolute;z-index:-1;pointer-events:none;right:9%;top:-95px;width:230px;height:230px;border:1px solid rgba(207,200,255,.14);border-radius:50%;box-shadow:0 0 0 24px rgba(207,200,255,.035),0 0 0 48px rgba(207,200,255,.025)}
+body header h1{color:#fff;font-weight:750;letter-spacing:-.045em}body header p{color:#d2d8ef;font-size:clamp(13px,1.5vw,16px);margin:6px 0 0}body header #appearance{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);color:#fff;min-width:42px;min-height:42px;display:grid;place-items:center;flex-shrink:0}body header #appearance:hover{background:rgba(255,255,255,.22)}
+@media(max-width:600px){body header{flex-wrap:nowrap;min-height:96px;padding:16px;gap:10px}body header::before{right:-90px}}
+@media print{body header{background:white!important;color:#17243a!important}body header h1,body header p{color:#17243a!important}}
 </style></head><body data-theme="light"><main>
 <header><div><h1>RetailIQ</h1><p>Retail Sales &amp; Profit Intelligence · Synthetic data</p></div><button id="appearance" type="button" aria-label="Switch to dark theme" title="Switch to dark theme"><span aria-hidden="true">☾</span></button></header>
 <div id="quickFeatures" aria-label="New analytics tools"><button type="button" data-view="9">✦ Business assistant</button><button type="button" data-view="6">◈ What-if simulator</button><button type="button" data-view="10">⇄ Period comparison</button></div><nav class="navtabs" id="nav" aria-label="Dashboard views"></nav><div class="mobile-nav"><label for="mobileView">Dashboard view</label><select id="mobileView" aria-label="Dashboard view"></select></div><div class="toolbar" id="filters"><button id="reset">Reset filters</button><button id="export">Export filtered CSV</button></div><div id="status" role="status"></div>
