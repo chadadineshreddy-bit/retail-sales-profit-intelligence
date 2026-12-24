@@ -1338,7 +1338,7 @@ body .view :is(button,input,select){scroll-margin-top:90px}
 const select=document.getElementById('darkPalette');
 const allowed=['ocean','violet','blue','rose','amber','slate'];
 function apply(value){const v=allowed.includes(value)?value:'ocean';document.body.dataset.palette=v;select.value=v;}
-try{apply(localStorage.getItem('retailiq-dark-palette'))}catch(e){apply('ocean')}
+try{apply(localStorage.getItem('retailiq-dark-palette') || 'amber')}catch(e){apply('amber')}
 select.addEventListener('change',()=>{apply(select.value);try{localStorage.setItem('retailiq-dark-palette',select.value)}catch(e){}});
 })();
 </script></body></html>
