@@ -201,6 +201,33 @@ body header::before{content:"";position:absolute;z-index:-1;pointer-events:none;
 body header h1{color:#fff;font-weight:750;letter-spacing:-.045em}body header p{color:#d2d8ef;font-size:clamp(13px,1.5vw,16px);margin:6px 0 0}body header #appearance{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);color:#fff;min-width:42px;min-height:42px;display:grid;place-items:center;flex-shrink:0}body header #appearance:hover{background:rgba(255,255,255,.22)}
 @media(max-width:600px){body header{flex-wrap:nowrap;min-height:96px;padding:16px;gap:10px}body header::before{right:-90px}}
 @media print{body header{background:white!important;color:#17243a!important}body header h1,body header p{color:#17243a!important}}
+</style><style>
+/* Consistent dashboard alignment */
+@media screen {
+#drill{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px;align-items:stretch;margin-top:16px}
+#drill button{display:flex;align-items:center;justify-content:center;text-align:center;min-height:48px;width:100%;padding:10px 14px;line-height:1.35;white-space:normal;margin:0}
+body .charts,body .cards{align-items:stretch}
+body .charts>.panel,body .cards>.panel{min-width:0}
+body .toolbar{align-items:end}
+body .panel .toolbar button,body .compare-controls button{min-height:44px}
+body .matrix .quadrant{min-width:0}
+body #quickFeatures{align-items:stretch}
+body #quickFeatures button{min-height:44px;line-height:1.35}
+body .panel h2{line-height:1.3}
+body .panel>p{margin-top:0;line-height:1.5}
+body .view .wide{min-width:0}
+body .compare-controls,body .assistant-input{gap:12px}
+body .compare-controls select{width:100%;min-width:0}
+body .upload-tools{align-items:stretch}
+}
+@media screen and (max-width:600px){
+#drill{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#drill button{font-size:13px;padding:9px 6px;overflow-wrap:anywhere}
+body .compare-controls label{min-width:0;flex:1 1 100%}
+body .assistant-input input{min-width:0;width:100%}
+body .assistant-input button{min-height:44px}
+}
+@media screen and (max-width:360px){#drill{grid-template-columns:1fr}}
 </style></head><body data-theme="light"><main>
 <header><div><h1>RetailIQ</h1><p>Retail Sales &amp; Profit Intelligence · Synthetic data</p></div><button id="appearance" type="button" aria-label="Switch to dark theme" title="Switch to dark theme"><span aria-hidden="true">☾</span></button></header>
 <div id="quickFeatures" aria-label="New analytics tools"><button type="button" data-view="9">✦ Business assistant</button><button type="button" data-view="6">◈ What-if simulator</button><button type="button" data-view="10">⇄ Period comparison</button></div><nav class="navtabs" id="nav" aria-label="Dashboard views"></nav><div class="mobile-nav"><label for="mobileView">Dashboard view</label><select id="mobileView" aria-label="Dashboard view"></select></div><div class="toolbar" id="filters"><button id="reset">Reset filters</button><button id="export">Export filtered CSV</button></div><div id="status" role="status"></div>
