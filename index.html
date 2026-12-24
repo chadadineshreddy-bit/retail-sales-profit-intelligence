@@ -242,7 +242,17 @@ body .assistant-input button{min-height:44px}
 #ecBody .loss-review>div:not(.loss-review-controls){overflow-wrap:anywhere}
 }
 @media screen and (max-width:600px){#ecBody .loss-review-controls{grid-template-columns:minmax(0,1fr);gap:10px}#ecBody .loss-review>button{align-self:stretch}}
-</style></head><body data-theme="light"><main>
+</style><style>@media screen {
+#ecBody .loss-review{display:flex;flex-direction:column;align-items:stretch;gap:12px}
+#ecBody .loss-review-controls{display:grid;grid-template-columns:minmax(140px,1fr) minmax(0,2fr);gap:12px;align-items:end}
+#ecBody .loss-review-save{display:block;line-height:1.4;color:var(--muted);margin:0}
+#ecBody .loss-review-save:empty{display:none}
+#ecBody .loss-review>button{display:inline-flex;align-items:center;justify-content:center;align-self:flex-start;margin:0;min-height:44px}
+}
+@media screen and (max-width:600px){
+#ecBody .loss-review-controls{grid-template-columns:minmax(0,1fr)}
+#ecBody .loss-review>button{align-self:stretch;width:100%}
+}</style></head><body data-theme="light"><main>
 <header><div><h1>RetailIQ</h1><p>Retail Sales &amp; Profit Intelligence · Synthetic data</p></div><button id="appearance" type="button" aria-label="Switch to dark theme" title="Switch to dark theme"><span aria-hidden="true">☾</span></button></header>
 <div id="quickFeatures" aria-label="New analytics tools"><button type="button" data-view="9">✦ Business assistant</button><button type="button" data-view="6">◈ What-if simulator</button><button type="button" data-view="10">⇄ Period comparison</button></div><nav class="navtabs" id="nav" aria-label="Dashboard views"></nav><div class="mobile-nav"><label for="mobileView">Dashboard view</label><select id="mobileView" aria-label="Dashboard view"></select></div><div class="toolbar" id="filters"><button id="reset">Reset filters</button><button id="export">Export filtered CSV</button></div><div id="status" role="status"></div>
 <section class="panel wide"><h2>Dataset workspace</h2><p>Upload a CSV with order_id, date (YYYY-MM-DD), region, category, product, sales, profit, discount (0–1). Optional: customer_id for customer segmentation. Files stay in this browser session.</p><div class="upload-tools"><label class="csv-import" for="uploadCsv">Import CSV<input id="uploadCsv" type="file" accept=".csv,text/csv"></label><button id="restoreData" type="button">Restore demo data</button></div><p id="uploadStatus" role="status">Using demo dataset.</p><div id="quality" class="quality-grid"></div></section>
@@ -1001,7 +1011,7 @@ try{regionalInsights(filtered)}catch(e){console.warn('Regional insights',e)}
    const label=el('label','Action status '),select=el('select');['Pending','In progress','Completed'].forEach(v=>select.add(new Option(v,v)));select.value=entry.status;label.append(select);
    const note=el('input');note.placeholder='Action notes';note.value=entry.note||'';note.setAttribute('aria-label','Action notes for '+g.k);
    const status=el('small','');const update=()=>{actions[id]={status:select.value,note:note.value};status.textContent=save()?'Saved locally':'Storage unavailable'};
-   select.onchange=update;note.onchange=update;const controls=el('div');controls.className='loss-review-controls';const noteLabel=el('label','Action notes');noteLabel.append(note);controls.append(label,noteLabel);card.append(controls,status);
+   select.onchange=update;note.onchange=update;const controls=el('div');controls.className='loss-review-controls';const noteLabel=el('label','Action notes');noteLabel.append(note);controls.append(label,noteLabel);status.className='loss-review-save';status.setAttribute('role','status');card.append(controls,status);
    btn(card,'Inspect loss rows',()=>{const a=rs.filter(r=>r.product===g.k&&r.profit<0);const detail=el('div');detail.append(el('p',a.length+' matching rows · showing up to 10'));a.slice(0,10).forEach(r=>detail.append(el('p',r.date+' · '+r.region+' · '+money(r.sales)+' revenue · '+money(r.profit)+' profit')));card.append(detail)});
    body.append(card);
   });
