@@ -150,11 +150,41 @@ arr.slice(0,5).forEach(x=>msg(x.name+' · '+money(x.delta)));
 });
 msg('Each breakdown separately reconciles to the total change across all groups; only the five lowest changes are shown. Do not add across dimensions. Associations are not proof of causation.');
 }
+function statisticalAnomalies(rs,months){
+let root=$('statResults');root.replaceChildren();
+const note=t=>{let p=document.createElement('p');p.textContent=t;root.appendChild(p)};
+const flag=(title,detail)=>{let box=document.createElement('div');box.style.cssText='border-left:3px solid #d6a441;padding:8px 12px;margin:8px 0';let h=document.createElement('strong');h.textContent=title;let p=document.createElement('p');p.textContent=detail;box.append(h,p);root.appendChild(box)};
+if(!rs.length){note('No selected orders.');return}
+let quant=(a,q)=>{let i=(a.length-1)*q,lo=Math.floor(i);return a[lo]+(a[Math.ceil(i)]-a[lo])*(i-lo)};
+let mean=a=>a.reduce((x,y)=>x+y,0)/a.length;
+let cur=months.at(-1),hist=months.slice(0,-1).slice(-6);
+function monthIndex(k){let [y,m]=k.split('-').map(Number);return y*12+m}
+let contiguous=hist.length>=3&&hist.every((m,i)=>monthIndex((hist[i+1]||cur).k)-monthIndex(m.k)===1);
+if(contiguous){
+ let vals=hist.map(m=>m.sales),avg=mean(vals),sd=Math.sqrt(vals.reduce((a,v)=>a+(v-avg)**2,0)/(vals.length-1));
+ if(sd>0){let z=(cur.sales-avg)/sd;note('Latest month '+cur.k+' revenue: '+money(cur.sales)+' · Prior '+hist.length+'-month average: '+money(avg)+' · Z-score: '+z.toFixed(2));if(Math.abs(z)>=2)flag('Unusual monthly revenue','Absolute z-score ≥ 2 relative to prior months. Check seasonality and whether the latest month is complete.')}
+ else note('Prior monthly revenue has zero variance; z-score unavailable.');
+}else note('Monthly z-score requires at least three consecutive prior months immediately before the latest selected month.');
+let values=rs.map(r=>Number(r.sales)).sort((a,b)=>a-b);
+if(values.length>=20){
+ let q1=quant(values,.25),q3=quant(values,.75),iqr=q3-q1,upper=q3+1.5*iqr;
+ if(iqr>0){let out=rs.filter(r=>Number(r.sales)>upper).sort((a,b)=>Number(b.sales)-Number(a.sales));
+ note('Transaction sales IQR: '+money(iqr)+' · Upper fence: '+money(upper)+' · '+out.length+' high-value outlier rows of '+rs.length);
+ out.slice(0,5).forEach(r=>flag('High-value transaction · '+r.order_id,'Sales '+money(Number(r.sales))+' exceeds the upper IQR fence. Region: '+r.region+'.'));
+ }else note('Sales IQR is zero; outlier detection skipped.');
+}else note('Transaction IQR requires at least 20 rows.');
+let margins=rs.filter(r=>Number(r.sales)>0).map(r=>100*Number(r.profit)/Number(r.sales)).sort((a,b)=>a-b);
+if(margins.length>=20){let q1=quant(margins,.25),q3=quant(margins,.75),iqr=q3-q1,lower=q1-1.5*iqr;
+ if(iqr>0){let out=rs.filter(r=>Number(r.sales)>0&&100*Number(r.profit)/Number(r.sales)<lower).sort((a,b)=>Number(a.profit)/Number(a.sales)-Number(b.profit)/Number(b.sales));note('Low-margin outlier fence: '+lower.toFixed(1)+'% · '+out.length+' rows flagged.');out.slice(0,5).forEach(r=>flag('Unusual low margin · '+r.order_id,'Margin '+(100*Number(r.profit)/Number(r.sales)).toFixed(1)+'% · Profit '+money(Number(r.profit))));}
+ else note('Margin IQR is zero; low-margin detection skipped.');
+}else note('Margin outliers require at least 20 positive-sales rows.');
+note('Exploratory signals, not proof of error or fraud. Partial months, seasonality and mixed products can affect results.');
+}
 function render(){
 filtered=rows.filter(r=>keys.every(k=>!$('f'+k).value||value(r,k)===$('f'+k).value));
 page=0;explorer();let rs=filtered,s=sum(rs,'sales'),p=sum(rs,'profit'),loss=rs.filter(r=>Number(r.profit)<0);
 let months=group(rs,r=>r.date.slice(0,7)).sort((a,b)=>a.k.localeCompare(b.k));
-updateTarget(s);customerAnalysis(rs);forecast(months);detectAlerts(rs,months);rootCauses(rs,months);let latest=months.at(-1),prev;
+updateTarget(s);customerAnalysis(rs);forecast(months);detectAlerts(rs,months);rootCauses(rs,months);statisticalAnomalies(rs,months);let latest=months.at(-1),prev;
 if(latest){let d=new Date(latest.k+'-01T00:00:00Z');d.setUTCMonth(d.getUTCMonth()-1);prev=months.find(m=>m.k===d.toISOString().slice(0,7))}
 let growth=prev&&prev.sales?100*(latest.sales-prev.sales)/prev.sales:null;
 $('kpis').innerHTML=[['Orders',rs.length],['Revenue',money(s)],['Profit',money(p)],['Margin',pct(p,s)],['Avg order value',rs.length?money(s/rs.length):'—'],['Loss-making orders',loss.length],['Latest month growth',growth===null?'—':growth.toFixed(1)+'%']].map(([k,v])=>'<div class="panel"><small>'+k+'</small><div class="num">'+v+'</div></div>').join('');
@@ -201,6 +231,7 @@ function customerAnalysis(rs){
  if(a.length>100)summary.textContent+=' · Showing top 100 by revenue.';
 }
 let alertPanel=document.createElement('section');alertPanel.className='panel wide';alertPanel.innerHTML='<h2>Automated business alerts</h2><p>Rule-based signals recalculated with every filter or CSV change. Revenue: ≥10% month-over-month drop (high at ≥25%). Profit: negative monthly profit or loss-making orders (high at ≥20% of orders). Discounts: ≥20% vs below 20%, at least 5 orders per band; flag negative margin or a gap of ≥10 percentage points. Partial months and changes in product mix can distort results.</p><div id="alertList" aria-live="polite"></div>';panels[0].appendChild(alertPanel);
+let statPanel=document.createElement('section');statPanel.className='panel wide';statPanel.innerHTML='<h2>Statistical anomaly detection</h2><p>Monthly revenue z-score against up to six prior consecutive months (flag |z| ≥ 2). Transaction sales and low-margin outliers use 1.5 × IQR fences. Signals recalculate with filters.</p><div id="statResults" aria-live="polite"></div>';panels[0].appendChild(statPanel);
 let rootPanel=document.createElement('section');rootPanel.className='panel wide';rootPanel.innerHTML='<h2>Revenue root cause analysis</h2><p>Latest selected month versus previous calendar month. Check for incomplete months before interpreting changes.</p><div id="rootResults" aria-live="polite"></div>';panels[0].appendChild(rootPanel);
 let forecastPanel=document.createElement('section');forecastPanel.className='panel wide';forecastPanel.innerHTML='<h2>Next month revenue estimate</h2><div id="forecast"></div>';panels[4].appendChild(forecastPanel);
 let scenarioPanel=document.createElement('section');scenarioPanel.className='panel wide';scenarioPanel.innerHTML='<h2>What-if simulator</h2><p>Assumes constant unit cost and independent price, discount and volume changes. No demand elasticity or fixed-cost model.</p><div class="scenario"><label>Price change <output id="priceOut"></output><input id="price" type="range" min="-30" max="50" value="0"></label><label>Discount change (percentage points) <output id="discOut"></output><input id="disc" type="range" min="-20" max="30" value="0"></label><label>Volume change <output id="volOut"></output><input id="vol" type="range" min="-50" max="100" value="0"></label><button id="scenarioReset">Reset scenario</button><div id="scenarioResult"></div></div>';panels[6].appendChild(scenarioPanel);
