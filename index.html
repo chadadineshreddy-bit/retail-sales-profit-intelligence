@@ -643,7 +643,7 @@ try{regionalInsights(filtered)}catch(e){console.warn('Regional insights',e)}
   const t=q.toLowerCase(),rs=filtered;
   if(!rs.length)return 'No matching orders. Reset or change the dashboard filters.';
   if(/customer|concentrat|repeat/.test(t)){
-   const customers=group(rs,r=>r.customer).sort((a,b)=>b.sales-a.sales);
+   const customers=group(rs.filter(r=>r.customer_id),r=>r.customer_id).sort((a,b)=>b.sales-a.sales);
    const total=sum(rs,'sales'),repeat=customers.filter(c=>c.n>1).length;
    return customers.length+' customers in the selection; '+repeat+' have multiple rows. Top 5 customers account for '+safePct(customers.slice(0,5).reduce((s,c)=>s+c.sales,0),total)+' of revenue. Multiple rows may not mean separate orders.';
   }
