@@ -611,4 +611,27 @@ function regionalInsights(rs){
 const regionalExtra=document.createElement('div');regionalExtra.id='regionalInsights';panels[3].appendChild(regionalExtra);
 try{regionalInsights(filtered)}catch(e){console.warn('Regional insights',e)}
 </script>
+<script>
+(function(){
+ const host=document.createElement('section');host.className='panel wide';host.id='portfolioAnalysis';panels[2].appendChild(host);
+ function portfolio(rs){
+  host.replaceChildren();
+  const el=(tag,txt)=>{const n=document.createElement(tag);if(txt!==undefined)n.textContent=txt;return n};
+  host.append(el('h2','Product portfolio & discount analysis'),el('p','Revenue concentration and discount-band profitability for the current filters.'));
+  if(!rs.length){host.append(el('p','No matching rows.'));return}
+  const table=(headers,rows)=>{const wrap=el('div');wrap.style.overflowX='auto';const t=el('table'),h=t.createTHead().insertRow();headers.forEach(v=>h.append(el('th',v)));const b=t.createTBody();rows.forEach(row=>{const tr=b.insertRow();row.forEach(v=>tr.insertCell().textContent=v)});wrap.append(t);host.append(wrap)};
+  const products=group(rs,r=>r.product).sort((a,b)=>b.sales-a.sales);
+  const total=sum(rs,'sales');let cumulative=0;
+  const tiers={A:0,B:0,C:0};
+  const classified=products.map(g=>{const before=total>0?cumulative/total:0;const tier=before<.8?'A':before<.95?'B':'C';cumulative+=g.sales;tiers[tier]++;return {...g,tier}});
+  host.append(el('h2','ABC revenue classification'),el('p',total>0?'A: first 80% of cumulative revenue; B: next 15%; C: remaining 5%. Products crossing a threshold stay in the tier where they start. '+Object.entries(tiers).map(([k,v])=>k+': '+v+' products').join(' · '):'No positive total revenue; ABC tiers are not meaningful.'));
+  table(['Product','Tier','Revenue','Profit','Margin','Revenue share'],classified.map(g=>[g.k,total>0?g.tier:'—',money(g.sales),money(g.profit),pct(g.profit,g.sales),total>0?pct(g.sales,total):'—']));
+  host.append(el('h2','Discount effectiveness'),el('p','Compare observed margins across discount bands. Differences do not establish causation.'));
+  const bands=[['0%',r=>Number(r.discount)===0],['1–10%',r=>Number(r.discount)>0&&Number(r.discount)<=.1],['>10–20%',r=>Number(r.discount)>.1&&Number(r.discount)<=.2],['>20%',r=>Number(r.discount)>.2]];
+  table(['Discount band','Rows','Revenue','Profit','Margin','Loss rows'],bands.map(([name,test])=>{const a=rs.filter(test),s=sum(a,'sales'),p=sum(a,'profit');return [name,a.length,money(s),money(p),pct(p,s),a.filter(r=>r.profit<0).length]}));
+ }
+ const prior=render;render=function(){prior();try{portfolio(filtered)}catch(e){console.warn('Portfolio analysis',e)}};
+ portfolio(filtered);
+})();
+</script>
 </body></html>
