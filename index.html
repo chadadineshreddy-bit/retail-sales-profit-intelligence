@@ -196,11 +196,28 @@ if(margins.length>=20){let q1=quant(margins,.25),q3=quant(margins,.75),iqr=q3-q1
 }else note('Margin outliers require at least 20 positive-sales rows.');
 note('Exploratory signals, not proof of error or fraud. Partial months, seasonality and mixed products can affect results.');
 }
+// Growth and customer intelligence
+let growthPanel=document.createElement('section');growthPanel.className='panel wide';growthPanel.innerHTML='<h2>Year-over-year performance</h2><p>Compares each selected year with the previous calendar year in the filtered data. Partial years may not be comparable.</p><div style="overflow:auto"><table><thead><tr><th>Year</th><th>Revenue</th><th>Profit</th><th>Revenue YoY</th><th>Profit YoY</th></tr></thead><tbody id="growthRows"></tbody></table></div>';panels[8].appendChild(growthPanel);
+let weekdayPanel=document.createElement('section');weekdayPanel.className='panel wide';weekdayPanel.innerHTML='<h2>Weekday performance</h2><p>Revenue and profit by day of week, based on order dates.</p><div id="weekdayBars"></div>';panels[8].appendChild(weekdayPanel);
+let concentrationPanel=document.createElement('section');concentrationPanel.className='panel wide';concentrationPanel.innerHTML='<h2>Customer concentration & repeat orders</h2><p>Revenue share of the top 10 customers and repeat purchasing within the current selection.</p><div id="concentration"></div>';panels[8].appendChild(concentrationPanel);
+function growthAnalysis(rs){
+ const body=$('growthRows'),days=$('weekdayBars'),c=$('concentration');body.replaceChildren();days.replaceChildren();c.replaceChildren();
+ const years=group(rs,r=>r.date.slice(0,4)).sort((a,b)=>a.k.localeCompare(b.k));
+ const change=(a,b)=>b>0?((a-b)/b*100).toFixed(1)+'%':'—';
+ years.forEach(y=>{let prev=years.find(v=>Number(v.k)===Number(y.k)-1);let tr=document.createElement('tr');[y.k,money(y.sales),money(y.profit),prev?change(y.sales,prev.sales):'—',prev?change(y.profit,prev.profit):'—'].forEach(v=>{let td=document.createElement('td');td.textContent=v;tr.appendChild(td)});body.appendChild(tr)});
+ const names=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+ const dayGroups=group(rs,r=>String(new Date(r.date+'T00:00:00Z').getUTCDay()));let max=Math.max(1,...dayGroups.map(d=>d.sales));
+ for(let i of [1,2,3,4,5,6,0]){let d=dayGroups.find(v=>v.k===String(i))||{sales:0,profit:0,n:0};let row=document.createElement('div');row.className='rowlabel';row.textContent=names[i]+' · '+money(d.sales)+' revenue · '+money(d.profit)+' profit';let track=document.createElement('div');track.className='track';let bar=document.createElement('div');bar.className='bar';bar.style.width=(100*d.sales/max)+'%';track.appendChild(bar);days.append(row,track)}
+ if(!rs.length||rs.some(r=>!r.customer_id)){c.textContent='Customer analysis requires customer_id on all selected rows.';return}
+ let customers=new Map();rs.forEach(r=>{let v=customers.get(r.customer_id)||{sales:0,orders:new Set()};v.sales+=Number(r.sales);v.orders.add(r.order_id);customers.set(r.customer_id,v)});
+ let list=[...customers.values()].sort((a,b)=>b.sales-a.sales),repeat=list.filter(v=>v.orders.size>1).length,total=sum(rs,'sales'),top=list.slice(0,10).reduce((a,v)=>a+v.sales,0);
+ let grid=document.createElement('div');grid.className='quality-grid';[['Unique customers',list.length],['Repeat customers',repeat],['Repeat customer rate',(100*repeat/list.length).toFixed(1)+'%'],['Top 10 revenue share',total>0?(100*top/total).toFixed(1)+'%':'—']].forEach(([k,v])=>{let el=document.createElement('div');el.textContent=k+': '+v;grid.appendChild(el)});c.appendChild(grid);
+}
 function render(){
 filtered=rows.filter(r=>keys.every(k=>!$('f'+k).value||value(r,k)===$('f'+k).value));
 page=0;explorer();let rs=filtered,s=sum(rs,'sales'),p=sum(rs,'profit'),loss=rs.filter(r=>Number(r.profit)<0);
 let months=group(rs,r=>r.date.slice(0,7)).sort((a,b)=>a.k.localeCompare(b.k));
-updateTarget(s);customerAnalysis(rs);forecast(months);detectAlerts(rs,months);rootCauses(rs,months);statisticalAnomalies(rs,months);let latest=months.at(-1),prev;
+updateTarget(s);growthAnalysis(rs);customerAnalysis(rs);forecast(months);detectAlerts(rs,months);rootCauses(rs,months);statisticalAnomalies(rs,months);let latest=months.at(-1),prev;
 if(latest){let d=new Date(latest.k+'-01T00:00:00Z');d.setUTCMonth(d.getUTCMonth()-1);prev=months.find(m=>m.k===d.toISOString().slice(0,7))}
 let growth=prev&&prev.sales?100*(latest.sales-prev.sales)/prev.sales:null;
 $('kpis').innerHTML=[['Orders',rs.length],['Revenue',money(s)],['Profit',money(p)],['Margin',pct(p,s)],['Avg order value',rs.length?money(s/rs.length):'—'],['Loss-making orders',loss.length],['Latest month growth',growth===null?'—':growth.toFixed(1)+'%']].map(([k,v])=>'<div class="panel"><small>'+k+'</small><div class="num">'+v+'</div></div>').join('');
@@ -217,7 +234,7 @@ $('lossRows').innerHTML=loss.sort((a,b)=>Number(a.profit)-Number(b.profit)).slic
 $('reset').onclick=()=>{keys.forEach(k=>$('f'+k).value='');$('search').value='';$('sort').value='date';render()};
 $('export').onclick=()=>{let header=['order_id','date','region','category','product','sales','profit','discount'];let csv=[header.join(','),...filtered.map(r=>header.map(k=>r[k]).join(','))].join('\n');let url=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));let a=document.createElement('a');a.href=url;a.download='retailiq-filtered.csv';a.click();URL.revokeObjectURL(url)};
 const nav=$('nav'),main=document.querySelector('main');
-const views=['Executive overview','Sales analytics','Profit analytics','Regional analytics','Forecasting','Transactions','Scenario lab','Executive report'];
+const views=['Executive overview','Sales analytics','Profit analytics','Regional analytics','Forecasting','Transactions','Scenario lab','Executive report','Growth & customers'];
 const panels=views.map((name,i)=>{let p=document.createElement('div');p.className='view';p.id='view'+i;p.hidden=i!==0;let h=document.createElement('h2');h.className='viewtitle';h.textContent=name;p.appendChild(h);return p});
 let anchor=$('kpis');anchor.before(...panels);
 function activate(i){panels.forEach((p,j)=>p.hidden=j!==i);[...nav.children].forEach((b,j)=>b.setAttribute('aria-selected',String(i===j)))}
