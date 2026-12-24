@@ -1329,6 +1329,22 @@ header:has(#appearance)>div:first-child{min-width:0}
 header #appearance{position:absolute;right:20px;top:50%;transform:translateY(-50%);margin:0;width:42px;height:42px;flex:none}
 header #appearance:active{transform:translateY(-50%)}
 @media(max-width:540px){header:has(#appearance){padding-right:66px}header #appearance{right:12px}}
+
+/* Dark mode: neutral charcoal surfaces and gold controls */
+body[data-theme="dark"]{
+ --bg:#111214;--surface:#222326;--control:#2b2c30;--ink:#f4f2ed;
+ --muted:#b8b9be;--border:#414247;--accent:#e8bd65;--soft:#383126;--track:#36373b;
+ background-color:#111214;
+ background-image:linear-gradient(145deg,#17181a 0%,#252629 48%,#101113 100%);
+}
+body[data-theme="dark"] header{background:linear-gradient(135deg,#303135,#17181a);border-color:#45464a}
+body[data-theme="dark"] .panel,body[data-theme="dark"] #filters,body[data-theme="dark"] #kpis .panel{background:linear-gradient(145deg,#303135,#202124);border-color:#414247}
+body[data-theme="dark"] button:not(:disabled){background:linear-gradient(145deg,#f6d992,#d4a447);color:#241b0c;border:1px solid #e8bd65;box-shadow:0 2px 0 #85601f,0 0 10px #e8bd6533,inset 0 1px 0 #fff5}
+body[data-theme="dark"] button:not(:disabled):hover{background:linear-gradient(145deg,#ffe4a5,#e4b354);box-shadow:0 2px 0 #85601f,0 0 15px #e8bd6566}
+body[data-theme="dark"] button:focus-visible{outline:2px solid #ffe2a0;outline-offset:3px}
+body[data-theme="dark"] button:disabled{background:#303135;color:#a7a8ad;border-color:#414247;box-shadow:none}
+body[data-theme="dark"] .navtabs button[aria-selected="true"],body[data-theme="dark"] #quickFeatures button[aria-pressed="true"]{border-color:#fff0bd;box-shadow:0 0 16px #e8bd6570}
+body[data-theme="dark"] header #appearance{background:linear-gradient(145deg,#f6d992,#d4a447);color:#241b0c;border-color:#e8bd65}
 </style>
 <script>
 (function(){
