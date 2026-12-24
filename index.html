@@ -1322,6 +1322,13 @@ body[data-theme="dark"] .num{color:var(--accent)}
 body[data-theme="dark"] input,body[data-theme="dark"] select,body[data-theme="dark"] textarea{accent-color:var(--accent)}
 body[data-theme="dark"] header #appearance{background:#30291c;color:var(--accent);border-color:#b18b46;box-shadow:0 0 15px #e8bd654d}
 @media print{body[data-theme="dark"]{background:white!important}}
+
+/* Keep the theme toggle in its original top-right header position. */
+header:has(#appearance){position:relative;display:flex;align-items:center;justify-content:space-between;flex-wrap:nowrap;padding-right:76px}
+header:has(#appearance)>div:first-child{min-width:0}
+header #appearance{position:absolute;right:20px;top:50%;transform:translateY(-50%);margin:0;width:42px;height:42px;flex:none}
+header #appearance:active{transform:translateY(-50%)}
+@media(max-width:540px){header:has(#appearance){padding-right:66px}header #appearance{right:12px}}
 </style>
 <script>
 (function(){
