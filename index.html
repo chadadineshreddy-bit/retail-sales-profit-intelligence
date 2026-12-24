@@ -15,6 +15,19 @@ body[data-theme="dark"] .negative{color:#fca5a5}
 body .donut-center{background:var(--surface)!important}
 body svg text{fill:var(--muted)}body input[type=range]{accent-color:var(--accent)}
 .upload-tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}.upload-tools input{max-width:100%}.quality-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}.quality-grid div{padding:10px;background:var(--soft);border-radius:8px} .target-progress{height:14px;background:var(--track);border-radius:12px;overflow:hidden}.target-progress i{display:block;height:100%;background:var(--accent)}@media(max-width:600px){.matrix{grid-template-columns:1fr}.panel{padding:12px}}
+@media print{
+@page{size:auto;margin:14mm}
+body,body[data-theme="dark"]{background:white!important;color:#17243a!important;padding:0!important;font:11pt system-ui,sans-serif}
+main{max-width:none!important}main > *{display:none!important}main > #view7{display:block!important}
+#view7 .viewtitle,#reportControls{display:none!important}
+#view7 .panel{border:0;box-shadow:none;background:white;color:#17243a;padding:0;margin:0;overflow:visible}
+#reportDocument h1,#reportDocument h2,#reportDocument h3{color:#17243a;break-after:avoid}
+#reportDocument p,#reportDocument li,#reportDocument td,#reportDocument th{color:#17243a}
+#reportDocument table{white-space:normal;font-size:10pt}#reportDocument tr{break-inside:avoid}
+#reportDocument section{margin:14px 0}#reportDocument li{margin:4px 0}
+}
+#reportDocument{padding:20px;border:1px solid var(--border);border-radius:12px;margin-top:14px}
+#reportDocument h1{font-size:26px}#reportDocument h3{font-size:16px;margin:12px 0 5px}
 </style></head><body data-theme="light"><main>
 <header><div><h1>RetailIQ</h1><p>Retail Sales &amp; Profit Intelligence · Synthetic data</p></div><button id="themeToggle" type="button">Dark mode</button></header>
 <nav class="navtabs" id="nav" aria-label="Dashboard views"></nav><div class="toolbar" id="filters"><button id="reset">Reset filters</button><button id="export">Export filtered CSV</button></div><div id="status" role="status"></div>
@@ -195,12 +208,13 @@ let insights=[];
 if(rs.length){insights.push('Highest revenue region: '+regions[0].k+' ('+money(regions[0].sales)+').','Top product by revenue: '+products[0].k+'.','Most profitable category: '+categories[0].k+' ('+money(categories[0].profit)+').',pct(loss.length,rs.length)+' of orders are loss-making.');if(growth!==null)insights.push('Revenue changed by '+growth.toFixed(1)+'% in '+latest.k+' versus '+prev.k+'.');else insights.push('Previous month data unavailable for the latest month in this selection.')}else insights.push('No orders match the selected filters.');
 $('insights').innerHTML=insights.map(t=>'<li>'+t+'</li>').join('');
 $('lossSummary').textContent=loss.length+' orders · Total loss: '+money(sum(loss,'profit'))+' · Showing up to 20 largest losses';
+buildReport();
 $('lossRows').innerHTML=loss.sort((a,b)=>Number(a.profit)-Number(b.profit)).slice(0,20).map(r=>'<tr><td>'+r.order_id+'</td><td>'+r.date+'</td><td>'+r.region+'</td><td>'+r.product+'</td><td>'+money(Number(r.sales))+'</td><td class="negative">'+money(Number(r.profit))+'</td></tr>').join('');
 }
 $('reset').onclick=()=>{keys.forEach(k=>$('f'+k).value='');$('search').value='';$('sort').value='date';render()};
 $('export').onclick=()=>{let header=['order_id','date','region','category','product','sales','profit','discount'];let csv=[header.join(','),...filtered.map(r=>header.map(k=>r[k]).join(','))].join('\n');let url=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));let a=document.createElement('a');a.href=url;a.download='retailiq-filtered.csv';a.click();URL.revokeObjectURL(url)};
 const nav=$('nav'),main=document.querySelector('main');
-const views=['Executive overview','Sales analytics','Profit analytics','Regional analytics','Forecasting','Transactions','Scenario lab'];
+const views=['Executive overview','Sales analytics','Profit analytics','Regional analytics','Forecasting','Transactions','Scenario lab','Executive report'];
 const panels=views.map((name,i)=>{let p=document.createElement('div');p.className='view';p.id='view'+i;p.hidden=i!==0;let h=document.createElement('h2');h.className='viewtitle';h.textContent=name;p.appendChild(h);return p});
 let anchor=$('kpis');anchor.before(...panels);
 function activate(i){panels.forEach((p,j)=>p.hidden=j!==i);[...nav.children].forEach((b,j)=>b.setAttribute('aria-selected',String(i===j)))}
@@ -233,7 +247,35 @@ function customerAnalysis(rs){
 let alertPanel=document.createElement('section');alertPanel.className='panel wide';alertPanel.innerHTML='<h2>Automated business alerts</h2><p>Rule-based signals recalculated with every filter or CSV change. Revenue: ≥10% month-over-month drop (high at ≥25%). Profit: negative monthly profit or loss-making orders (high at ≥20% of orders). Discounts: ≥20% vs below 20%, at least 5 orders per band; flag negative margin or a gap of ≥10 percentage points. Partial months and changes in product mix can distort results.</p><div id="alertList" aria-live="polite"></div>';panels[0].appendChild(alertPanel);
 let statPanel=document.createElement('section');statPanel.className='panel wide';statPanel.innerHTML='<h2>Statistical anomaly detection</h2><p>Monthly revenue z-score against up to six prior consecutive months (flag |z| ≥ 2). Transaction sales and low-margin outliers use 1.5 × IQR fences. Signals recalculate with filters.</p><div id="statResults" aria-live="polite"></div>';panels[0].appendChild(statPanel);
 let rootPanel=document.createElement('section');rootPanel.className='panel wide';rootPanel.innerHTML='<h2>Revenue root cause analysis</h2><p>Latest selected month versus previous calendar month. Check for incomplete months before interpreting changes.</p><div id="rootResults" aria-live="polite"></div>';panels[0].appendChild(rootPanel);
-let forecastPanel=document.createElement('section');forecastPanel.className='panel wide';forecastPanel.innerHTML='<h2>Next month revenue estimate</h2><div id="forecast"></div>';panels[4].appendChild(forecastPanel);
+let reportPanel=document.createElement('section');reportPanel.className='panel wide';reportPanel.innerHTML='<div id="reportControls"><h2>Executive report generator</h2><p>Generate a snapshot of the current dashboard filters. Print or save as PDF using your browser.</p><button id="printReport" type="button">Print / Save as PDF</button></div><article id="reportDocument"></article>';panels[7].appendChild(reportPanel);
+function buildReport(){
+ const doc=$('reportDocument');if(!doc)return;doc.replaceChildren();
+ const add=(parent,tag,txt)=>{let el=document.createElement(tag);el.textContent=txt;parent.appendChild(el);return el};
+ add(doc,'h1','RetailIQ · Executive performance report');
+ add(doc,'p','Generated '+new Date().toLocaleString()+' · '+$('uploadStatus').textContent);
+ let selection=keys.map(k=>k+': '+($('f'+k)?.value||'All')).join(' | ');add(doc,'p','Filters · '+selection);
+ if(!filtered.length){add(doc,'p','No matching orders. Adjust filters before generating a report.');return}
+ let rs=filtered,sales=sum(rs,'sales'),profit=sum(rs,'profit'),loss=rs.filter(r=>Number(r.profit)<0);
+ let section=add(doc,'section','');add(section,'h2','1. Key performance indicators');
+ let table=add(section,'table','');let tbody=add(table,'tbody','');
+ [['Order rows',rs.length],['Revenue',money(sales)],['Profit',money(profit)],['Profit margin',pct(profit,sales)],['Loss-making rows',loss.length+' ('+pct(loss.length,rs.length)+')'],['Average row value',money(sales/rs.length)]].forEach(([k,v])=>{let tr=add(tbody,'tr','');add(tr,'th',k);add(tr,'td',v)});
+ section=add(doc,'section','');add(section,'h2','2. Business insights');let ul=add(section,'ul','');[...$('insights').querySelectorAll('li')].forEach(li=>add(ul,'li',li.textContent));
+ section=add(doc,'section','');add(section,'h2','3. Monthly performance');let months=group(rs,r=>r.date.slice(0,7)).sort((a,b)=>a.k.localeCompare(b.k));
+ table=add(section,'table','');let head=add(table,'thead',''),tr=add(head,'tr','');['Month','Revenue','Profit','Margin'].forEach(v=>add(tr,'th',v));tbody=add(table,'tbody','');
+ months.forEach(m=>{let row=add(tbody,'tr','');[m.k,money(m.sales),money(m.profit),pct(m.profit,m.sales)].forEach(v=>add(row,'td',v))});
+ section=add(doc,'section','');add(section,'h2','4. Regional performance');table=add(section,'table','');head=add(table,'thead','');tr=add(head,'tr','');['Region','Revenue','Profit','Margin'].forEach(v=>add(tr,'th',v));tbody=add(table,'tbody','');
+ group(rs,r=>r.region).sort((a,b)=>b.sales-a.sales).forEach(m=>{let row=add(tbody,'tr','');[m.k,money(m.sales),money(m.profit),pct(m.profit,m.sales)].forEach(v=>add(row,'td',v))});
+ section=add(doc,'section','');add(section,'h2','5. Risks and anomalies');add(section,'p','Review the dashboard’s automated alerts and statistical anomaly detection before making decisions. Loss-making rows: '+loss.length+'.');
+ let latest=months.at(-1);add(section,'p','Latest selected month: '+latest.k+'. Partial months and product mix may distort comparisons.');
+ section=add(doc,'section','');add(section,'h2','6. Recommended follow-up');ul=add(section,'ul','');
+ let actions=[];if(loss.length)actions.push('Review loss-making orders and their discounts before changing pricing.');
+ if(profit<0)actions.push('Investigate the main drivers of negative aggregate profit.');
+ if(months.length<2)actions.push('Add more monthly history before interpreting trends.');
+ actions.push('Validate data completeness and compare like-for-like periods before acting on these descriptive results.');
+ actions.forEach(v=>add(ul,'li',v));add(doc,'p','Methodology: filtered rows only; margin = profit / revenue. Figures are descriptive, not causal. Order rows may differ from distinct orders.');
+}
+$('printReport').onclick=()=>{buildReport();window.print()};
+forecastPanel.className='panel wide';forecastPanel.innerHTML='<h2>Next month revenue estimate</h2><div id="forecast"></div>';panels[4].appendChild(forecastPanel);
 let scenarioPanel=document.createElement('section');scenarioPanel.className='panel wide';scenarioPanel.innerHTML='<h2>What-if simulator</h2><p>Assumes constant unit cost and independent price, discount and volume changes. No demand elasticity or fixed-cost model.</p><div class="scenario"><label>Price change <output id="priceOut"></output><input id="price" type="range" min="-30" max="50" value="0"></label><label>Discount change (percentage points) <output id="discOut"></output><input id="disc" type="range" min="-20" max="30" value="0"></label><label>Volume change <output id="volOut"></output><input id="vol" type="range" min="-50" max="100" value="0"></label><button id="scenarioReset">Reset scenario</button><div id="scenarioResult"></div></div>';panels[6].appendChild(scenarioPanel);
 let matrixPanel=document.createElement('section');matrixPanel.className='panel wide';matrixPanel.innerHTML='<h2>Product performance matrix</h2><p>High means at or above the median product revenue or margin in the current selection. Select a product to explore its transactions.</p><div id="matrix"></div>';panels[1].appendChild(matrixPanel);
 let drillPanel=document.createElement('section');drillPanel.className='panel wide';drillPanel.innerHTML='<h2>Explore a region</h2><p>Select a region to filter all views, then use the category and product filters to drill further.</p><div id="drill"></div>';panels[3].prepend(drillPanel);
