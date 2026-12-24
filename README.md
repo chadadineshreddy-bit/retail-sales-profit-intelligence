@@ -30,3 +30,6 @@ Growth compares the latest month present with the previous calendar month; it is
 
 ## Deployment
 GitHub Pages can serve the static site from main / root. If using the included custom Pages workflow instead, set Pages source to GitHub Actions. Use only one publishing method.
+
+## Transaction explorer
+Search orders, products, regions and categories; sort by date, sales or profit; and browse 15 rows per page. Additional product and discount filters apply to the dashboard and CSV export. Search and sort affect the explorer only.
