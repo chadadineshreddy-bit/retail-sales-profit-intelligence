@@ -45,6 +45,19 @@ body .panel{border-radius:18px;padding:clamp(14px,2vw,24px);box-shadow:0 4px 16p
 #regionalInsights h2{font-size:18px;margin-bottom:16px}#regionalInsights .track{height:12px;border-radius:20px;margin:7px 0 16px}#regionalInsights .bar{height:100%;border-radius:20px}#regionalInsights .rowlabel{font-weight:600;font-size:14px}
 body table{font-variant-numeric:tabular-nums}body th{font-size:12px;letter-spacing:.025em;color:var(--muted);background:var(--soft)}body td{font-size:14px}body th,body td{padding:12px 10px}body tbody tr:hover{background:var(--soft)}
 @media(max-width:760px){#regionalInsights{grid-template-columns:1fr}#regionalInsights>.panel{grid-column:1!important}body header{align-items:flex-start;flex-wrap:wrap}#filters{padding:10px}.navtabs{position:sticky}body .charts{grid-template-columns:1fr}}
+
+/* Glossy surfaces and restrained ambient lighting */
+body{--glow:81,70,200; background:radial-gradient(ellipse at 8% 0%,rgba(var(--glow),.12),transparent 32%),radial-gradient(ellipse at 96% 15%,rgba(39,169,191,.10),transparent 30%),var(--bg);background-attachment:fixed}
+body[data-theme="dark"]{--glow:153,133,255}
+body header{position:relative;overflow:hidden;background:linear-gradient(125deg,var(--soft),var(--surface) 62%,rgba(var(--glow),.13));box-shadow:0 8px 30px rgba(var(--glow),.14),inset 0 1px 0 rgba(255,255,255,.65);border-color:rgba(var(--glow),.28)}
+body .panel,body #filters{background:linear-gradient(155deg,rgba(var(--glow),.045),var(--surface) 38%);box-shadow:0 5px 18px rgba(24,32,58,.07),inset 0 1px 0 rgba(255,255,255,.32);border-color:var(--border)}
+body .panel:hover{border-color:rgba(var(--glow),.42);box-shadow:0 8px 24px rgba(var(--glow),.12),inset 0 1px 0 rgba(255,255,255,.25)}
+#kpis .panel{background:linear-gradient(145deg,rgba(var(--glow),.12),var(--surface) 70%);box-shadow:0 5px 20px rgba(var(--glow),.12),inset 0 1px 0 rgba(255,255,255,.45)}
+body .navtabs button[aria-selected="true"]{background:linear-gradient(135deg,var(--accent),#7667e8);color:white;box-shadow:0 3px 14px rgba(var(--glow),.38),inset 0 1px 0 rgba(255,255,255,.28)}
+body .bar,body .target-progress i{background:linear-gradient(90deg,var(--accent),#9589f4);box-shadow:0 0 9px rgba(var(--glow),.22)}
+body button:hover{box-shadow:0 0 12px rgba(var(--glow),.18)}
+@media(prefers-reduced-motion:no-preference){body .panel,body button{transition:box-shadow .18s ease,border-color .18s ease}}
+@media print{body,body[data-theme="dark"]{background:white!important}body .panel{box-shadow:none!important}}
 </style></head><body data-theme="light"><main>
 <header><div><h1>RetailIQ</h1><p>Retail Sales &amp; Profit Intelligence · Synthetic data</p></div><button id="themeToggle" type="button">Dark mode</button></header>
 <nav class="navtabs" id="nav" aria-label="Dashboard views"></nav><div class="toolbar" id="filters"><button id="reset">Reset filters</button><button id="export">Export filtered CSV</button></div><div id="status" role="status"></div>
