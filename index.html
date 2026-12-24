@@ -912,4 +912,84 @@ try{regionalInsights(filtered)}catch(e){console.warn('Regional insights',e)}
  $('ecRefresh').onclick=priorities;$('ecBridge').onclick=bridge;$('ecBench').onclick=bench;$('ecReport').onclick=report;
  const prior=render;render=function(){prior();priorities()};priorities();
 })();
-</script></body></html>
+</script>
+<style>
+#advancedWorkspace .adv-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px}
+#advancedWorkspace .adv-card{border:1px solid var(--border);border-radius:12px;padding:14px;min-width:0}
+#advancedWorkspace .adv-card strong{display:block;margin-bottom:8px}
+#advancedWorkspace .adv-row{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:12px 0}
+#advancedWorkspace input,#advancedWorkspace select{max-width:100%;min-width:0}
+#advancedWorkspace pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}
+#advancedWorkspace .adv-bar{height:8px;background:var(--track);border-radius:8px;overflow:hidden;margin:6px 0 12px}
+#advancedWorkspace .adv-bar i{display:block;height:100%;background:var(--accent)}
+</style>
+<script>
+(function(){
+const host=document.createElement('section');host.id='advancedWorkspace';host.className='panel wide';
+panels[0].appendChild(host);
+host.innerHTML='<h2>Analysis workspace</h2><p>Compare scenarios, inspect data and build an executive report for the current filters.</p><div class="adv-row"><label>Workspace tool<select id="advTool"><option value="score">KPI scorecard</option><option value="scenario">Scenario comparison</option><option value="drill">Chart drill-down</option><option value="actions">Action planning</option><option value="report">Report builder</option><option value="quality">Data integrity</option><option value="guide">Guided tour & data dictionary</option></select></label><button type="button" id="advRefresh">Refresh</button></div><div id="advBody" aria-live="polite"></div>';
+const body=$('advBody'),tool=$('advTool');
+const el=(tag,t)=>{const n=document.createElement(tag);if(t!==undefined)n.textContent=t;return n};
+const btn=(p,t,fn)=>{const b=el('button',t);b.type='button';b.onclick=fn;p.append(b);return b};
+const field=(p,label,type,val,opts)=>{const l=el('label',label),n=el(type==='select'?'select':'input');if(type!=='select')n.type=type;if(opts)opts.forEach(v=>n.add(new Option(v,v)));n.value=val;l.append(n);p.append(l);return n};
+const card=(p,title)=>{const c=el('div');c.className='adv-card';c.append(el('strong',title));p.append(c);return c};
+const grid=p=>{const n=el('div');n.className='adv-grid';p.append(n);return n};
+const row=p=>{const n=el('div');n.className='adv-row';p.append(n);return n};
+const pct=(a,b)=>b>0?(100*a/b).toFixed(1)+'%':'N/A';
+const filters=()=>keys.map(k=>k+': '+($('f'+k).value||'All')).join(' · ');
+const storage='retailiq-planning-v2';
+let tasks=[];try{const v=JSON.parse(localStorage.getItem(storage)||'[]');if(Array.isArray(v))tasks=v}catch(e){}
+const save=()=>{try{localStorage.setItem(storage,JSON.stringify(tasks));return true}catch(e){return false}};
+const metrics=rs=>({s:sum(rs,'sales'),p:sum(rs,'profit'),n:rs.length,loss:rs.filter(r=>r.profit<0).length});
+let scenarios=[];
+function score(){
+ const m=metrics(filtered),g=grid(body);
+ [['Revenue',money(m.s)],['Profit',money(m.p)],['Profit margin',pct(m.p,m.s)],['Loss-making rows',m.loss+' / '+m.n],['Average revenue per row',m.n?money(m.s/m.n):'N/A']].forEach(([k,v])=>card(g,k).append(el('p',v)));
+ body.append(el('p','Current selection · '+filters()+'. Rows are transaction records, not necessarily distinct orders.'));
+}
+function scenario(){
+ body.append(el('p','Model: change revenue and implied costs independently. This is a sensitivity test, not a forecast.'));
+ const r=row(body),name=field(r,'Scenario name','text','Scenario '+(scenarios.length+1)),rev=field(r,'Revenue change (%)','number','0'),cost=field(r,'Implied cost change (%)','number','0');
+ rev.min=cost.min='-100';rev.max=cost.max='500';
+ const out=el('div');
+ const draw=()=>{out.replaceChildren();const m=metrics(filtered);if(!m.n){out.append(el('p','No data.'));return}
+ const g=grid(out);const add=(label,s,p)=>{const c=card(g,label);c.append(el('p','Revenue: '+money(s)),el('p','Profit: '+money(p)),el('p','Margin: '+pct(p,s)),el('p','Profit change: '+money(p-m.p)))};
+ add('Baseline',m.s,m.p);scenarios.forEach(x=>{const s=m.s*(1+x.rev/100),c=(m.s-m.p)*(1+x.cost/100);add(x.name,s,s-c)});
+ };
+ btn(r,'Add scenario',()=>{const a=Number(rev.value),b=Number(cost.value);if(!name.value.trim()||rev.value===''||cost.value===''||!Number.isFinite(a)||!Number.isFinite(b)||a< -100||b< -100||a>500||b>500)return;scenarios.push({name:name.value.trim(),rev:a,cost:b});draw()});
+ btn(r,'Clear scenarios',()=>{scenarios=[];draw()});body.append(out);draw();
+}
+function drill(){
+ const r=row(body),dim=field(r,'Group by','select','region',['region','category','product','year']),metric=field(r,'Metric','select','profit',['profit','sales']);
+ const chart=el('div'),detail=el('div');body.append(chart,detail);
+ const draw=()=>{chart.replaceChildren();detail.replaceChildren();const d=dim.value,k=metric.value,gs=group(filtered,x=>value(x,d)).sort((a,b)=>b[k]-a[k]);const max=Math.max(1,...gs.map(x=>Math.abs(x[k])));
+ gs.slice(0,20).forEach(x=>{const c=card(chart,x.k+' · '+money(x[k]));const bar=el('div');bar.className='adv-bar';const fill=el('i');fill.style.width=(100*Math.abs(x[k])/max)+'%';bar.append(fill);c.append(bar);btn(c,'Inspect records',()=>{detail.replaceChildren(el('h3','Records · '+x.k));const rs=filtered.filter(v=>value(v,d)===x.k);detail.append(el('p',rs.length+' matching rows · first 15 shown'));rs.slice(0,15).forEach(v=>detail.append(el('p',v.date+' · '+v.product+' · '+v.region+' · '+money(v.sales)+' revenue · '+money(v.profit)+' profit')))})});if(!gs.length)chart.append(el('p','No matching records.'));if(gs.length>20)chart.append(el('p','Showing top 20 groups by value.'))};
+ dim.onchange=metric.onchange=draw;draw();
+}
+function actions(){
+ const r=row(body),title=field(r,'Action','text',''),owner=field(r,'Owner','text',''),priority=field(r,'Priority','select','Medium',['Low','Medium','High']),due=field(r,'Due date','date','');
+ const msg=el('p');btn(r,'Add action',()=>{if(!title.value.trim()){msg.textContent='Enter an action.';return}tasks.push({title:title.value.trim(),owner:owner.value.trim(),priority:priority.value,due:due.value,status:'Pending'});msg.textContent=save()?'Action saved locally.':'Storage unavailable; action is temporary.';title.value='';draw()});body.append(msg);const list=el('div');body.append(list);
+ function draw(){list.replaceChildren();list.append(el('p',tasks.filter(t=>t.status==='Completed').length+' of '+tasks.length+' completed'));tasks.forEach((t,i)=>{const c=card(list,t.title);c.append(el('p',(t.owner||'Unassigned')+' · '+t.priority+' · Due: '+(t.due||'Not set')));const r=row(c),st=field(r,'Status','select',t.status,['Pending','In progress','Completed']);st.onchange=()=>{t.status=st.value;msg.textContent=save()?'Saved locally.':'Storage unavailable.';draw()};btn(r,'Remove',()=>{tasks.splice(i,1);msg.textContent=save()?'Removed.':'Storage unavailable.';draw()})})}
+ draw();
+}
+function report(){
+ const r=row(body),title=field(r,'Report title','text','Retail performance report');
+ const preview=el('pre');let txt='';
+ const build=()=>{const m=metrics(filtered),regions=group(filtered,x=>x.region).sort((a,b)=>b.profit-a.profit);txt=[title.value||'Retail performance report','Generated: '+new Date().toISOString(),'Filters: '+filters(),'Rows: '+m.n,'Revenue: '+money(m.s),'Profit: '+money(m.p),'Margin: '+pct(m.p,m.s),'Loss-making rows: '+m.loss,'','Regional profit ranking',...regions.map(x=>x.k+': '+money(x.profit)+' · '+pct(x.profit,x.sales)),'','Action plan',...tasks.map(t=>t.title+' · '+t.priority+' · '+t.status+' · '+(t.owner||'Unassigned')+' · '+(t.due||'No due date')),'','Limitations: descriptive results from current selection; validate assumptions before decisions.'].join('\n');preview.textContent=txt};
+ btn(r,'Build preview',build);btn(r,'Download text report',()=>{build();const url=URL.createObjectURL(new Blob([txt],{type:'text/plain'}));const a=el('a');a.href=url;a.download='retailiq-analysis-report.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)});body.append(preview);build();
+}
+function quality(){
+ const m=metrics(filtered),bad=filtered.filter(x=>!Number.isFinite(Number(x.sales))||!Number.isFinite(Number(x.profit))||!x.date).length;
+ body.append(el('p','Integrity check for current filters · '+m.n+' rows'),el('p','Missing date or non-finite revenue/profit: '+bad),el('p','Negative profit rows: '+m.loss),el('p','Revenue total: '+money(m.s)+' · Profit total: '+money(m.p)),el('p','Negative profit can be valid. This check does not verify source accuracy.'));
+ const counts=new Map();filtered.forEach(x=>{const k=JSON.stringify(x);counts.set(k,(counts.get(k)||0)+1)});body.append(el('p','Exact duplicate rows beyond first occurrence: '+[...counts.values()].reduce((a,n)=>a+n-1,0)));
+}
+function guide(){
+ body.append(el('h3','Quick tour'),el('p','1. Use the filters above to select a region or period. 2. Review the scorecard. 3. Drill into groups. 4. Compare scenarios. 5. Create actions and export a report.'),el('h3','Data dictionary'),el('p','Revenue (sales): recorded sales value. Profit: recorded profit. Margin: total profit divided by total revenue. Implied cost: revenue minus profit. Discount: recorded discount field. Year: derived from transaction date.'),el('p','Scenario calculations assume independent changes in revenue and implied cost; they do not model customer demand.'));
+}
+const handlers={score,scenario,drill,actions,report,quality,guide};
+function draw(){body.replaceChildren();handlers[tool.value]();}
+tool.onchange=draw;$('advRefresh').onclick=draw;
+const prior=render;render=function(){prior();scenarios=[];draw()};draw();
+})();
+</script>
+</body></html>
