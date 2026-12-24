@@ -1058,4 +1058,27 @@ body[data-theme="dark"] #reliabilityPanel .qa-pass{color:#6ee7b7}
  }
  $('qaRun').onclick=health;$('qaCsv').onclick=csv;
 })();
-</script></body></html>
+</script><script>
+(function(){
+ const originalLoad=loadDataset;
+ loadDataset=function(result,label){
+  const oldRows=rows,oldFilters=keys.map(k=>{const n=$('f'+k);return [k,n? n.value:'']});
+  const oldQuality=$('quality').innerHTML,oldSearch=$('search').value,oldSort=$('sort').value;
+  const oldStatus=$('uploadStatus').textContent;
+  try{return originalLoad(result,label)}
+  catch(err){
+   if(oldRows.length){
+    try{
+     originalLoad({valid:oldRows,total:oldRows.length,bad:0,dup:0},'Previous dataset');
+     oldFilters.forEach(([k,v])=>{const n=$('f'+k);if(n&&[...n.options].some(o=>o.value===v))n.value=v});
+     $('search').value=oldSearch;$('sort').value=oldSort;
+     $('quality').innerHTML=oldQuality;$('uploadStatus').textContent=oldStatus;
+     render();
+    }catch(rollbackError){$('uploadStatus').textContent='Recovery failed. Restore demo data or reload the page.';console.error('Dataset recovery failed',rollbackError)}
+   }
+   throw err;
+  }
+ };
+})();
+</script>
+</body></html>
