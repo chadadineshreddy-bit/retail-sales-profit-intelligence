@@ -330,7 +330,12 @@ try{opportunityAnalysis(rs)}catch(e){console.warn('Opportunity analysis',e)}
 $('lossRows').innerHTML=loss.sort((a,b)=>Number(a.profit)-Number(b.profit)).slice(0,20).map(r=>'<tr><td>'+r.order_id+'</td><td>'+r.date+'</td><td>'+r.region+'</td><td>'+r.product+'</td><td>'+money(Number(r.sales))+'</td><td class="negative">'+money(Number(r.profit))+'</td></tr>').join('');
 }
 $('reset').onclick=()=>{keys.forEach(k=>$('f'+k).value='');$('search').value='';$('sort').value='date';render()};
-$('export').onclick=()=>{let header=['order_id','date','region','category','product','sales','profit','discount'];let csv=[header.join(','),...filtered.map(r=>header.map(k=>r[k]).join(','))].join('\n');let url=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));let a=document.createElement('a');a.href=url;a.download='retailiq-filtered.csv';a.click();URL.revokeObjectURL(url)};
+$('export').onclick=()=>{
+ const header=['order_id','date','region','category','product','sales','profit','discount','customer_id'];
+ const quote=v=>{let t=String(v??'');return /[",\r\n]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t};
+ const csv=[header.join(','),...filtered.map(r=>header.map(k=>quote(r[k])).join(','))].join('\r\n');
+ const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='retailiq-filtered.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
+};
 const nav=$('nav'),main=document.querySelector('main');
 const views=['Executive overview','Sales analytics','Profit analytics','Regional analytics','Forecasting','Transactions','Scenario lab','Executive report','Growth & customers','Business assistant','Period comparison'];
 const panels=views.map((name,i)=>{let p=document.createElement('div');p.className='view';p.id='view'+i;p.hidden=i!==0;let h=document.createElement('h2');h.className='viewtitle';h.textContent=name;p.appendChild(h);return p});
