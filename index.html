@@ -105,11 +105,33 @@ $('prevPage').disabled=page===0;$('nextPage').disabled=page>=pages-1;
 $('search').oninput=$('sort').onchange=()=>{page=0;explorer()};
 $('prevPage').onclick=()=>{if(page>0)page--;explorer()};
 $('nextPage').onclick=()=>{page++;explorer()};
+function detectAlerts(rs,months){
+let alerts=[],latest=months.at(-1);
+const add=(severity,title,detail,action)=>alerts.push({severity,title,detail,action});
+if(latest){
+ let d=new Date(latest.k+'-01T00:00:00Z');d.setUTCMonth(d.getUTCMonth()-1);let prev=months.find(m=>m.k===d.toISOString().slice(0,7));
+ if(prev&&prev.sales>0){let change=100*(latest.sales-prev.sales)/prev.sales;if(change<=-10)add(change<=-25?'High':'Medium','Revenue drop',latest.k+' revenue fell '+Math.abs(change).toFixed(1)+'% versus '+prev.k+' ('+money(prev.sales)+' to '+money(latest.sales)+').','Check order volume and regional performance; confirm both months are complete.')}
+ else add('Info','Revenue comparison unavailable','No prior calendar month with positive revenue in the selection.','Expand the date or region filters.');
+ if(latest.profit<0)add('High','Monthly profit loss',latest.k+' net profit is '+money(latest.profit)+'.','Review loss-making orders and product margins.');
+ let loss=rs.filter(r=>Number(r.profit)<0),lossTotal=sum(loss,'profit');
+ if(loss.length){let rate=100*loss.length/rs.length;add(rate>=20?'High':'Medium','Loss-making orders',loss.length+' of '+rs.length+' orders ('+rate.toFixed(1)+'%) generated losses totaling '+money(lossTotal)+'.','Inspect the Profit analytics loss table and identify recurring products or regions.')}
+ let high=rs.filter(r=>Number(r.discount)>=0.20),low=rs.filter(r=>Number(r.discount)<0.20);
+ let hs=sum(high,'sales'),ls=sum(low,'sales');
+ if(high.length>=5&&low.length>=5&&hs>0&&ls>0){let hm=100*sum(high,'profit')/hs,lm=100*sum(low,'profit')/ls;
+ if(hm<0||lm-hm>=10)add(hm<0?'High':'Medium','Discount margin pressure','Orders with ≥20% discount have '+hm.toFixed(1)+'% margin ('+high.length+' orders), versus '+lm.toFixed(1)+'% below 20% ('+low.length+' orders).','Review discount policies and product mix; this comparison does not establish causation.');
+ }else add('Info','Discount comparison unavailable','Need at least five orders and positive revenue in each discount band.','Broaden the selection or upload more data.');
+}
+let root=$('alertList');root.replaceChildren();
+if(!rs.length){root.textContent='No matching orders to analyze.';return}
+if(!alerts.length){root.textContent='No configured alert thresholds were triggered.';return}
+alerts.sort((a,b)=>['High','Medium','Info'].indexOf(a.severity)-['High','Medium','Info'].indexOf(b.severity));
+alerts.forEach(a=>{let box=document.createElement('div');box.style.cssText='border:1px solid '+(a.severity==='High'?'#f87171':a.severity==='Medium'?'#d6a441':'#8091aa')+';border-radius:12px;padding:12px;margin:10px 0';let h=document.createElement('strong');h.textContent=a.severity+' · '+a.title;let p=document.createElement('p');p.textContent=a.detail;let n=document.createElement('small');n.textContent='Suggested action: '+a.action;box.append(h,p,n);root.appendChild(box)});
+}
 function render(){
 filtered=rows.filter(r=>keys.every(k=>!$('f'+k).value||value(r,k)===$('f'+k).value));
 page=0;explorer();let rs=filtered,s=sum(rs,'sales'),p=sum(rs,'profit'),loss=rs.filter(r=>Number(r.profit)<0);
 let months=group(rs,r=>r.date.slice(0,7)).sort((a,b)=>a.k.localeCompare(b.k));
-updateTarget(s);customerAnalysis(rs);forecast(months);let latest=months.at(-1),prev;
+updateTarget(s);customerAnalysis(rs);forecast(months);detectAlerts(rs,months);let latest=months.at(-1),prev;
 if(latest){let d=new Date(latest.k+'-01T00:00:00Z');d.setUTCMonth(d.getUTCMonth()-1);prev=months.find(m=>m.k===d.toISOString().slice(0,7))}
 let growth=prev&&prev.sales?100*(latest.sales-prev.sales)/prev.sales:null;
 $('kpis').innerHTML=[['Orders',rs.length],['Revenue',money(s)],['Profit',money(p)],['Margin',pct(p,s)],['Avg order value',rs.length?money(s/rs.length):'—'],['Loss-making orders',loss.length],['Latest month growth',growth===null?'—':growth.toFixed(1)+'%']].map(([k,v])=>'<div class="panel"><small>'+k+'</small><div class="num">'+v+'</div></div>').join('');
@@ -155,6 +177,7 @@ function customerAnalysis(rs){
  a.sort((x,y)=>y.sales-x.sales).slice(0,100).forEach(c=>{let tr=document.createElement('tr');[c.id,c.days,c.freq,money(c.sales),c.score,c.segment].forEach(v=>{let td=document.createElement('td');td.textContent=v;tr.appendChild(td)});body.appendChild(tr)});
  if(a.length>100)summary.textContent+=' · Showing top 100 by revenue.';
 }
+let alertPanel=document.createElement('section');alertPanel.className='panel wide';alertPanel.innerHTML='<h2>Automated business alerts</h2><p>Rule-based signals recalculated with every filter or CSV change. Revenue: ≥10% month-over-month drop (high at ≥25%). Profit: negative monthly profit or loss-making orders (high at ≥20% of orders). Discounts: ≥20% vs below 20%, at least 5 orders per band; flag negative margin or a gap of ≥10 percentage points. Partial months and changes in product mix can distort results.</p><div id="alertList" aria-live="polite"></div>';panels[0].appendChild(alertPanel);
 let forecastPanel=document.createElement('section');forecastPanel.className='panel wide';forecastPanel.innerHTML='<h2>Next month revenue estimate</h2><div id="forecast"></div>';panels[4].appendChild(forecastPanel);
 let scenarioPanel=document.createElement('section');scenarioPanel.className='panel wide';scenarioPanel.innerHTML='<h2>What-if simulator</h2><p>Assumes constant unit cost and independent price, discount and volume changes. No demand elasticity or fixed-cost model.</p><div class="scenario"><label>Price change <output id="priceOut"></output><input id="price" type="range" min="-30" max="50" value="0"></label><label>Discount change (percentage points) <output id="discOut"></output><input id="disc" type="range" min="-20" max="30" value="0"></label><label>Volume change <output id="volOut"></output><input id="vol" type="range" min="-50" max="100" value="0"></label><button id="scenarioReset">Reset scenario</button><div id="scenarioResult"></div></div>';panels[6].appendChild(scenarioPanel);
 let matrixPanel=document.createElement('section');matrixPanel.className='panel wide';matrixPanel.innerHTML='<h2>Product performance matrix</h2><p>High means at or above the median product revenue or margin in the current selection. Select a product to explore its transactions.</p><div id="matrix"></div>';panels[1].appendChild(matrixPanel);
