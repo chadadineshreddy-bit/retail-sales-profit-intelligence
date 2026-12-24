@@ -109,6 +109,22 @@ body .navtabs,body .mobile-nav{background:var(--bg)}
 }
 @media screen and (max-width:760px){body{background-attachment:scroll}body .panel,body #filters{backdrop-filter:none}}
 </style>
+<style>
+@media screen {
+html{background:#e9eaf5}
+body[data-theme="light"]{--bg:#e9eaf5;--surface:#f2f3fc;--control:#e9eaf7;--soft:#e0dff4;--border:#cfd2e7;--muted:#505e77;--ink:#202a42}
+body[data-theme="dark"]{--bg:#101624;--surface:#1b2435}
+body{min-height:100vh;background-color:var(--bg);background-image:radial-gradient(ellipse at 4% 0%,rgba(122,105,232,.22),transparent 48%),radial-gradient(ellipse at 100% 35%,rgba(65,171,196,.16),transparent 42%),linear-gradient(160deg,var(--bg),var(--bg) 65%,var(--soft));background-size:cover;background-attachment:fixed}
+body header{background:transparent;border:0;box-shadow:none;border-radius:0;padding:18px 4px 12px}
+body .navtabs,body .mobile-nav{background:transparent;box-shadow:none}
+body .panel,body #filters{background:linear-gradient(145deg,var(--surface),var(--control));border:1px solid var(--border);box-shadow:0 6px 20px rgba(50,49,100,.09),inset 0 1px 0 rgba(255,255,255,.18)}
+body #kpis .panel{background:linear-gradient(135deg,var(--soft),var(--surface) 85%);border-top:2px solid var(--accent)}
+body .panel .panel{background:var(--surface)}
+body[data-theme="dark"] header{background:transparent}
+body .navtabs button[aria-selected="true"]{color:white}
+}
+@media screen and (max-width:760px){body{background-attachment:scroll}body header{padding:10px 2px}}
+</style>
 </head><body data-theme="light"><main>
 <header><div><h1>RetailIQ</h1><p>Retail Sales &amp; Profit Intelligence · Synthetic data</p></div><button id="themeToggle" type="button">Dark mode</button></header>
 <nav class="navtabs" id="nav" aria-label="Dashboard views"></nav><div class="mobile-nav"><label for="mobileView">Dashboard view</label><select id="mobileView" aria-label="Dashboard view"></select></div><div class="toolbar" id="filters"><button id="reset">Reset filters</button><button id="export">Export filtered CSV</button></div><div id="status" role="status"></div>
