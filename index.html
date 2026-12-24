@@ -410,6 +410,14 @@ function regionalInsights(rs){
  const label=make('label','Region '),sel=make('select');regions.forEach(g=>sel.add(new Option(g.k,g.k)));label.append(sel);m.append(label);
  const target=make('div');m.append(target);
  const draw=()=>{target.replaceChildren();const data=group(rs.filter(r=>r.region===sel.value),r=>r.date.slice(0,7));const by=new Map(data.map(g=>[g.k,g]));table(target,['Month','Revenue','Profit','Orders'],months.map(k=>{let g=by.get(k);return [k,g?money(g.sales):'—',g?money(g.profit):'—',g?g.n:0]}))};sel.onchange=draw;draw();
+ const rank=panel('Regional performance ranking');
+ const ranked=[...regions].sort((a,b)=>b.profit-a.profit);
+ table(rank,['Rank','Region','Profit','Margin','Loss rate'],ranked.map((g,i)=>[i+1,g.k,money(g.profit),fmt(margin(g)),fmt(100*loss(g)/g.n)]));
+ const margins=panel('Profit margin by region');
+ const maxAbs=Math.max(1,...regions.map(g=>Math.abs(margin(g)||0)));
+ regions.forEach(g=>{let v=margin(g),row=make('div');row.className='rowlabel';row.append(make('span',g.k),make('span',fmt(v)));let track=make('div');track.className='track';let bar=make('div');bar.className='bar';bar.style.width=(100*Math.abs(v||0)/maxAbs)+'%';bar.style.background=v<0?'#f87171':'#45c5bb';track.append(bar);margins.append(row,track)});
+ const losses=panel('Loss-making orders by region');
+ regions.forEach(g=>{let rate=100*loss(g)/g.n,row=make('div');row.className='rowlabel';row.append(make('span',g.k),make('span',loss(g)+' / '+g.n+' · '+fmt(rate)));let track=make('div');track.className='track';let bar=make('div');bar.className='bar';bar.style.width=rate+'%';bar.style.background='#f87171';track.append(bar);losses.append(row,track)});
  const insight=panel('Regional insights');
  let top=regions[0],best=[...regions].sort((a,b)=>b.profit-a.profit)[0],worst=[...regions].sort((a,b)=>loss(b)/b.n-loss(a)/a.n)[0];
  insight.append(make('p','Highest revenue: '+top.k+' · '+money(top.sales)),make('p','Highest total profit: '+best.k+' · '+money(best.profit)),make('p','Highest loss-order rate: '+worst.k+' · '+fmt(100*loss(worst)/worst.n)+'. Review volume and margin before acting.'));
