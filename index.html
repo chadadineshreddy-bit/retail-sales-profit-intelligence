@@ -789,4 +789,70 @@ try{regionalInsights(filtered)}catch(e){console.warn('Regional insights',e)}
  };
  ['Executive priorities','Investigate profit change'].forEach(q=>{const b=el('button',q);b.type='button';b.onclick=()=>ask(q);$('assistantSuggestions').append(b)});
 })();
+</script>
+<script>
+(function(){
+ const el=(tag,t)=>{const n=document.createElement(tag);if(t!==undefined)n.textContent=t;return n};
+ const host=el('section');host.className='panel wide';host.id='decisionWorkspace';
+ $('assistantWorkbench').after(host);
+ host.innerHTML='<h2>Decision workspace</h2><p>Evidence, investigations and validation for the current dashboard filters.</p><div class="toolbar"><button type="button" id="dwEvidence">Explain current data</button><button type="button" id="dwQuality">Data quality</button><button type="button" id="dwForecast">Validate forecast</button><button type="button" id="dwDrill">Drill into records</button><button type="button" id="dwSave">Save investigation</button><button type="button" id="dwLoad">Restore saved</button><button type="button" id="dwExport">Export report</button></div><div id="dwOut" aria-live="polite"></div>';
+ const out=$('dwOut');let report='',focus=null;
+ const fields=()=>keys.map(k=>[k,$('f'+k).value]);
+ const say=t=>{out.replaceChildren(el('p',t));report=t};
+ const button=(parent,label,fn)=>{let b=el('button',label);b.type='button';b.onclick=fn;parent.append(b)};
+ const sumText=rs=>'Rows: '+rs.length+' | Revenue: '+money(sum(rs,'sales'))+' | Profit: '+money(sum(rs,'profit'));
+ function evidence(){
+  const rs=filtered;focus=null;
+  say('Evidence for current filters: '+sumText(rs)+'. Filters: '+(fields().filter(x=>x[1]).map(x=>x[0]+' = '+x[1]).join(', ')||'All')+'. Margin = total profit / total revenue. Rows are not necessarily unique orders.');
+  const g=group(rs,r=>r.region).sort((a,b)=>b.profit-a.profit);
+  if(g.length){out.append(el('p','Select a region to investigate:'));g.forEach(x=>button(out,x.k+' · '+money(x.profit),()=>{focus={field:'region',value:x.k};drill()}))}
+ }
+ function drill(){
+  const rs=focus?filtered.filter(r=>r[focus.field]===focus.value):filtered;
+  say((focus?focus.field+': '+focus.value+' | ':'')+sumText(rs)+'. Showing up to 25 rows.');
+  if(focus)button(out,'All filtered rows',()=>{focus=null;drill()});
+  const wrap=el('div');wrap.style.overflowX='auto';const table=el('table'),head=table.createTHead().insertRow();
+  ['Date','Region','Product','Revenue','Profit','Discount'].forEach(x=>head.append(el('th',x)));
+  const body=table.createTBody();rs.slice(0,25).forEach(r=>{let tr=body.insertRow();[r.date,r.region,r.product,money(r.sales),money(r.profit),(Number(r.discount)*100).toFixed(1)+'%'].forEach(x=>tr.insertCell().textContent=x)});
+  wrap.append(table);out.append(wrap);
+ }
+ function quality(){
+  const rs=filtered;let missing=0,invalid=0,duplicates=0;const seen=new Set();
+  rs.forEach(r=>{if(['region','product','category','date'].some(k=>!r[k]))missing++;if(!Number.isFinite(Number(r.sales))||!Number.isFinite(Number(r.profit))||!/^\d{4}-\d{2}-\d{2}$/.test(r.date))invalid++;const sig=JSON.stringify(r);if(seen.has(sig))duplicates++;seen.add(sig)});
+  say('Quality check · '+rs.length+' rows. Missing core labels: '+missing+'. Invalid numeric values or date format: '+invalid+'. Exact duplicate rows beyond first occurrence: '+duplicates+'. Duplicates may be legitimate; review before removing.');
+ }
+ function validate(){
+  const m=group(filtered,r=>r.date.slice(0,7)).sort((a,b)=>a.k.localeCompare(b.k));
+  const ordinal=k=>Number(k.slice(0,4))*12+Number(k.slice(5,7));
+  const errors=[];
+  for(let i=3;i<m.length;i++){
+   if(ordinal(m[i].k)-ordinal(m[i-3].k)!==3)continue;
+   const pred=(m[i-1].sales+m[i-2].sales+m[i-3].sales)/3;
+   errors.push({actual:m[i].sales,pred});
+  }
+  if(!errors.length){say('At least four consecutive months are needed for a 3-month moving-average backtest.');return}
+  const mae=errors.reduce((a,x)=>a+Math.abs(x.actual-x.pred),0)/errors.length;
+  const denom=errors.reduce((a,x)=>a+Math.abs(x.actual),0);
+  const wape=denom?100*errors.reduce((a,x)=>a+Math.abs(x.actual-x.pred),0)/denom:null;
+  say('Forecast validation · 3-month moving average, one month ahead. '+errors.length+' historical tests. Mean absolute error: '+money(mae)+'. Weighted absolute percentage error: '+(wape===null?'N/A':wape.toFixed(1)+'%')+'. Months may be incomplete; this validates a simple baseline, not future accuracy.');
+ }
+ $('dwEvidence').onclick=evidence;$('dwQuality').onclick=quality;$('dwForecast').onclick=validate;$('dwDrill').onclick=drill;
+ $('dwSave').onclick=()=>{try{localStorage.setItem('retailiq-investigation-v1',JSON.stringify({filters:fields(),base:$('aiBase').value,next:$('aiNext').value,scenario:['aiRev','aiDisc','aiCost'].map(id=>$(id).value),report}));say('Investigation saved on this browser.')}catch(e){say('Browser storage unavailable.')}};
+ $('dwLoad').onclick=()=>{try{const v=JSON.parse(localStorage.getItem('retailiq-investigation-v1'));if(!v){say('No saved investigation.');return}v.filters.forEach(([k,val])=>{if(keys.includes(k)&&Array.from($('f'+k).options).some(o=>o.value===val))$('f'+k).value=val});render();$('aiBase').value=v.base;$('aiNext').value=v.next;['aiRev','aiDisc','aiCost'].forEach((id,i)=>$(id).value=v.scenario[i]);say('Saved settings restored where available. Verify the current dataset and filters. Previous report: '+v.report)}catch(e){say('Unable to restore saved investigation.')}};
+ $('dwExport').onclick=()=>{const txt='RetailIQ · Executive investigation report\n'+new Date().toISOString()+'\nFilters: '+JSON.stringify(fields())+'\n'+sumText(filtered)+'\n\n'+report+'\n\n'+$('aiOutput').innerText+'\n\n'+$('aiScenario').innerText;const url=URL.createObjectURL(new Blob([txt],{type:'text/plain'}));const a=el('a');a.href=url;a.download='RetailIQ-investigation.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
+ const prior=render;render=function(){prior();focus=null;report='';out.replaceChildren(el('p','Choose an investigation tool.'))};
+ const prev=answerQuestion;let lastRegion=null;
+ answerQuestion=function(q){
+  const t=q.toLowerCase(),rs=filtered;
+  if(!rs.length)return prev(q);
+  if(/explain this chart|explain current data|show evidence/.test(t)){evidence();return 'Evidence and calculation details are shown in Decision workspace.'}
+  if(/why|investigate further|drill down/.test(t)&&lastRegion){focus={field:'region',value:lastRegion};drill();return 'Underlying records for '+lastRegion+' are shown in Decision workspace.'}
+  if(/which region|region.*(profit|revenue)/.test(t)){
+   const metric=/revenue|sales/.test(t)?'sales':'profit';const g=group(rs,r=>r.region).sort((a,b)=>a[metric]-b[metric]);if(!g.length)return prev(q);
+   const worst=g[0];lastRegion=worst.k;report='Lowest '+metric+' region: '+worst.k+' ('+money(worst[metric])+', '+worst.n+' rows).';return report+' Ask "why" to view underlying records. This is descriptive, not causal.';
+  }
+  return prev(q);
+ };
+ ['Explain current data','Which region has the lowest profit?','Why?'].forEach(q=>button($('assistantSuggestions'),q,()=>ask(q)));
+})();
 </script></body></html>
