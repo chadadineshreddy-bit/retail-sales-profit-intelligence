@@ -19,3 +19,14 @@ Which regions and categories drive revenue and profit? How do sales change over 
 
 ## Limitations
 Synthetic data, illustrative USD amounts. Discount comparisons are descriptive, not causal. Power BI guide is included, not a completed PBIX.
+
+## Dashboard features
+- Region, category and year filters, reset and filtered CSV export.
+- Revenue, profit, margin, order count, average order value and loss-making orders.
+- Monthly revenue, latest month-over-month growth, product ranking and discount margin.
+- Dynamic business insights and a table of the largest losses (up to 20).
+
+Growth compares the latest month present with the previous calendar month; it is unavailable if the prior month is missing. Margin is total profit divided by total sales. The dashboard uses the included synthetic CSV and requires HTTP hosting.
+
+## Deployment
+GitHub Pages can serve the static site from main / root. If using the included custom Pages workflow instead, set Pages source to GitHub Actions. Use only one publishing method.
