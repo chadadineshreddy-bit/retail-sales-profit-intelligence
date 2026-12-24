@@ -1,0 +1,40 @@
+{
+  "name": "RetailIQ Midnight Teal",
+  "dataColors": [
+    "#45C5BB",
+    "#60A5FA",
+    "#A78BFA",
+    "#FBBF24",
+    "#FB7185",
+    "#94A3B8"
+  ],
+  "background": "#101827",
+  "foreground": "#E7EEF9",
+  "tableAccent": "#45C5BB",
+  "visualStyles": {
+    "*": {
+      "*": {
+        "background": [
+          {
+            "color": {
+              "solid": {
+                "color": "#1C293D"
+              }
+            },
+            "transparency": 0
+          }
+        ],
+        "title": [
+          {
+            "show": true,
+            "fontColor": {
+              "solid": {
+                "color": "#E7EEF9"
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}
