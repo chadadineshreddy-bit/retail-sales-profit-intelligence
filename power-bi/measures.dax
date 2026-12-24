@@ -1,0 +1,32 @@
+// Create each measure separately in Power BI Desktop.
+// Import CSV as table named retail_sales. Set date to Date; sales, profit, discount to Decimal Number.
+Total Revenue = SUM(retail_sales[sales])
+
+Total Profit = SUM(retail_sales[profit])
+
+Total Orders = DISTINCTCOUNT(retail_sales[order_id])
+
+Profit Margin = DIVIDE([Total Profit], [Total Revenue])
+
+Average Order Value = DIVIDE([Total Revenue], [Total Orders])
+
+Loss Orders = CALCULATE([Total Orders], retail_sales[profit] < 0)
+
+Loss Order Rate = DIVIDE([Loss Orders], [Total Orders])
+
+Average Discount = AVERAGE(retail_sales[discount])
+
+Revenue Previous Month = CALCULATE([Total Revenue], DATEADD('Calendar'[Date], -1, MONTH))
+
+MoM Revenue Growth = DIVIDE([Total Revenue] - [Revenue Previous Month], [Revenue Previous Month])
+
+Revenue Share = DIVIDE([Total Revenue], CALCULATE([Total Revenue], ALLSELECTED(retail_sales[region])))
+
+Total Revenue YTD = TOTALYTD([Total Revenue], 'Calendar'[Date])
+
+// Create this calculated table separately using New table:
+Calendar = ADDCOLUMNS(CALENDAR(MIN(retail_sales[date]), MAX(retail_sales[date])), "Year", YEAR([Date]), "Month Number", MONTH([Date]), "Month", FORMAT([Date], "MMM"), "Year Month", FORMAT([Date], "yyyy-MM"), "Quarter", "Q" & FORMAT([Date], "Q"))
+// Relate Calendar[Date] (one) to retail_sales[date] (many), active, single direction.
+// Mark Calendar as date table using Date. Sort Month by Month Number.
+// Format Profit Margin, Loss Order Rate, Average Discount, MoM Revenue Growth, Revenue Share as percentages.
+// Format revenue, profit, AOV and YTD as USD currency.
