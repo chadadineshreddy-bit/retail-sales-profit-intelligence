@@ -99,6 +99,16 @@ body .view h2.viewtitle{font-size:22px;margin:14px 0 8px}
 }
 @media screen and (max-width:360px){.upload-tools{grid-template-columns:1fr}.quality-grid{grid-template-columns:1fr}}
 </style>
+<style>
+@media screen {
+body{--canvas-grid:rgba(81,70,200,.045);background-color:var(--bg);background-image:radial-gradient(ellipse at 8% 0%,rgba(var(--glow),.15),transparent 38%),radial-gradient(ellipse at 95% 24%,rgba(39,169,191,.10),transparent 34%),linear-gradient(var(--canvas-grid) 1px,transparent 1px),linear-gradient(90deg,var(--canvas-grid) 1px,transparent 1px);background-size:auto,auto,32px 32px,32px 32px;background-attachment:fixed}
+body[data-theme="dark"]{--canvas-grid:rgba(170,160,255,.055)}
+body header{background:radial-gradient(ellipse at 100% 0%,rgba(68,181,210,.14),transparent 48%),linear-gradient(120deg,var(--soft),var(--surface) 75%)}
+body .panel,body #filters{backdrop-filter:blur(12px)}
+body .navtabs,body .mobile-nav{background:var(--bg)}
+}
+@media screen and (max-width:760px){body{background-attachment:scroll}body .panel,body #filters{backdrop-filter:none}}
+</style>
 </head><body data-theme="light"><main>
 <header><div><h1>RetailIQ</h1><p>Retail Sales &amp; Profit Intelligence · Synthetic data</p></div><button id="themeToggle" type="button">Dark mode</button></header>
 <nav class="navtabs" id="nav" aria-label="Dashboard views"></nav><div class="mobile-nav"><label for="mobileView">Dashboard view</label><select id="mobileView" aria-label="Dashboard view"></select></div><div class="toolbar" id="filters"><button id="reset">Reset filters</button><button id="export">Export filtered CSV</button></div><div id="status" role="status"></div>
