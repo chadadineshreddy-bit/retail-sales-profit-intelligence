@@ -701,4 +701,92 @@ try{regionalInsights(filtered)}catch(e){console.warn('Regional insights',e)}
  suggestions.forEach(q=>{const b=document.createElement('button');b.type='button';b.textContent=q;b.onclick=()=>ask(q);$('assistantSuggestions').appendChild(b)});
 })();
 </script>
-</body></html>
+<script>
+(function(){
+ const host=document.createElement('section');host.className='panel wide';host.id='assistantWorkbench';
+ host.innerHTML='<h2>Business Assistant · Investigation studio</h2><p>Explore filtered data, investigate profit changes and test assumptions. All calculations run locally.</p><div class="compare-controls"><label>Baseline month<select id="aiBase"></select></label><label>Comparison month<select id="aiNext"></select></label></div><div class="toolbar"><button type="button" id="aiDecisions">Executive priorities</button><button type="button" id="aiInvestigate">Investigate profit change</button></div><div id="aiOutput" aria-live="polite"></div><h2>Custom scenario simulator</h2><p>Model changes with fixed costs and volume assumptions. This is a hypothetical estimate, not a forecast.</p><div class="compare-controls"><label>Revenue change (%)<input id="aiRev" type="number" min="-100" max="200" value="0"></label><label>Discount adjustment (percentage points)<input id="aiDisc" type="number" min="-50" max="50" value="0"></label><label>Cost change (%)<input id="aiCost" type="number" min="-100" max="200" value="0"></label></div><div class="toolbar"><button type="button" id="aiRun">Run scenario</button><button type="button" id="aiReset">Reset scenario</button></div><div id="aiScenario" aria-live="polite"></div>';
+ $('assistantHistory').parentElement.appendChild(host);
+ const el=(tag,t)=>{const n=document.createElement(tag);if(t!==undefined)n.textContent=t;return n};
+ const out=$('aiOutput'),scenario=$('aiScenario');
+ const safe=(a,b)=>b>0?(100*a/b).toFixed(1)+'%':'N/A';
+ const totals=rs=>({sales:sum(rs,'sales'),profit:sum(rs,'profit'),n:rs.length});
+ function chart(parent,items){
+  const max=Math.max(1,...items.map(x=>Math.abs(x.v)));
+  items.forEach(x=>{const label=el('div');label.className='rowlabel';label.append(el('span',x.k),el('span',money(x.v)));const track=el('div');track.className='track';const bar=el('div');bar.className='bar';bar.style.width=(100*Math.abs(x.v)/max)+'%';bar.style.background=x.v<0?'#f87171':'#45c5bb';track.append(bar);parent.append(label,track)});
+ }
+ function confidence(parent,rs,comparison=false){
+  parent.append(el('p','Data coverage: '+rs.length+' rows. '+(rs.length<30?'Limited sample; interpret cautiously. ':'')+(comparison?'Month completeness is not verified. ':'')+'Descriptive analysis, not a causal estimate.'));
+ }
+ function button(parent,label,fn){const b=el('button',label);b.type='button';b.onclick=fn;parent.append(b)}
+ function periods(){
+  const months=[...new Set(filtered.map(r=>r.date.slice(0,7)))].sort();
+  const a=$('aiBase'),b=$('aiNext'),av=a.value,bv=b.value;
+  [a,b].forEach(n=>{n.replaceChildren();months.forEach(m=>n.add(new Option(m,m)))});
+  a.value=months.includes(av)?av:(months.at(-2)||months[0]||'');b.value=months.includes(bv)?bv:(months.at(-1)||'');
+ }
+ function investigate(dim='region'){
+  out.replaceChildren();const a=$('aiBase').value,b=$('aiNext').value;
+  const x=filtered.filter(r=>r.date.startsWith(a)),y=filtered.filter(r=>r.date.startsWith(b));
+  if(!a||!b||a===b||!x.length||!y.length){out.append(el('p','Select two different months with data.'));return}
+  const key=r=>dim==='discount'?(r.discount==0?'0%':r.discount<=.1?'>0–10%':r.discount<=.2?'>10–20%':'>20%'):r[dim];
+  const gx=group(x,key),gy=group(y,key),names=[...new Set([...gx,...gy].map(g=>g.k))];
+  const changes=names.map(k=>({k,v:(gy.find(g=>g.k===k)?.profit||0)-(gx.find(g=>g.k===k)?.profit||0)})).sort((a,b)=>a.v-b.v);
+  out.append(el('h2','Profit change · '+a+' → '+b),el('p','Total change: '+money(sum(y,'profit')-sum(x,'profit'))+'. Breakdown by '+dim+'. Missing groups are treated as zero within the selected months.'));
+  confidence(out,[...x,...y],true);
+  const controls=el('div');controls.className='toolbar';['region','product','discount'].forEach(d=>button(controls,'By '+d,()=>investigate(d)));out.append(controls);
+  chart(out,changes.slice(0,8));
+  const follow=el('div');follow.className='toolbar';button(follow,'Investigate by product',()=>investigate('product'));button(follow,'Executive priorities',decisions);out.append(follow);
+ }
+ function decisions(){
+  out.replaceChildren();const rs=filtered;if(!rs.length){out.append(el('p','No matching data.'));return}
+  const losses=group(rs.filter(r=>r.profit<0),r=>r.product).sort((a,b)=>a.profit-b.profit);
+  out.append(el('h2','Executive priorities'),el('p','Ranked by observed loss exposure, not guaranteed recoverable profit.'));
+  confidence(out,rs);
+  losses.slice(0,5).forEach((g,i)=>out.append(el('p',(i+1)+'. Review '+g.k+' pricing and costs: '+money(-g.profit)+' in negative-profit rows ('+g.n+' rows).')));
+  if(!losses.length)out.append(el('p','No negative-profit rows in this selection.'));
+  chart(out,losses.slice(0,5).map(g=>({k:g.k,v:g.profit})));
+  const f=el('div');f.className='toolbar';button(f,'Investigate profit change',()=>investigate());button(f,'Simulate recovery',()=>{const t=totals(rs);scenario.replaceChildren(el('p','Break-even scenario: if negative-profit rows reached zero, profit would increase by '+money(-sum(rs.filter(r=>r.profit<0),'profit'))+' to '+money(t.profit-sum(rs.filter(r=>r.profit<0),'profit'))+'. No implementation costs included.'))});out.append(f);
+ }
+ function simulate(){
+  const rs=filtered;scenario.replaceChildren();if(!rs.length){scenario.append(el('p','No matching data.'));return}
+  const rev=Number($('aiRev').value),disc=Number($('aiDisc').value),cost=Number($('aiCost').value);
+  if(!['aiRev','aiDisc','aiCost'].every(id=>$(id).value!==''&&$(id).checkValidity())){scenario.append(el('p','Enter values within the indicated ranges.'));return}
+  const base=totals(rs);if(base.sales<=0){scenario.append(el('p','Positive revenue is required.'));return}
+  let sales=0,profit=0;
+  for(const r of rs){
+   const d=Number(r.discount);if(!Number.isFinite(d)||d<0||d>=1){scenario.append(el('p','Scenario requires discounts between 0% and less than 100%.'));return}
+   const nd=Math.max(0,Math.min(.99,d+disc/100));
+   const ns=Number(r.sales)*(1+rev/100)*(1-nd)/(1-d);
+   const nc=(Number(r.sales)-Number(r.profit))*(1+cost/100);
+   sales+=ns;profit+=ns-nc;
+  }
+  scenario.append(el('p','Revenue: '+money(base.sales)+' → '+money(sales)),el('p','Profit: '+money(base.profit)+' → '+money(profit)+' (change '+money(profit-base.profit)+')'),el('p','Margin: '+safe(base.profit,base.sales)+' → '+safe(profit,sales)),el('p','Assumes revenue change before discount adjustment, constant units and costs scaled only by cost change. Discounts are capped at 0–99%.'));
+  chart(scenario,[{k:'Current profit',v:base.profit},{k:'Scenario profit',v:profit}]);
+ }
+ $('aiDecisions').onclick=decisions;$('aiInvestigate').onclick=()=>investigate();$('aiRun').onclick=simulate;$('aiReset').onclick=()=>{['aiRev','aiDisc','aiCost'].forEach(id=>$(id).value='0');simulate()};
+ $('aiBase').onchange=()=>investigate();$('aiNext').onchange=()=>investigate();
+ const prevRender=render;render=function(){prevRender();periods();out.replaceChildren(el('p','Choose executive priorities or investigate a period.'));scenario.replaceChildren()};
+ periods();
+ const prevAnswer=answerQuestion;
+ answerQuestion=function(q){
+  const t=q.toLowerCase(),rs=filtered;
+  if(!rs.length)return prevAnswer(q);
+  const years=t.match(/\b20\d{2}\b/g);
+  const monthNames=['january','february','march','april','may','june','july','august','september','october','november','december'];
+  const mi=monthNames.findIndex(m=>t.includes(m));
+  const iso=t.match(/\b(20\d{2})-(0[1-9]|1[0-2])\b/);
+  if(iso||years||mi>=0){
+   const yr=iso?iso[1]:years?.[0],month=iso?iso[2]:(mi>=0?String(mi+1).padStart(2,'0'):null);
+   const matches=rs.filter(r=>(!yr||r.date.slice(0,4)===yr)&&(!month||r.date.slice(5,7)===month));
+   if(!matches.length)return 'No matching records for that period in the current filters.';
+   const v=totals(matches);return 'Period '+(yr||'all years')+(month?'-'+month:'')+': revenue '+money(v.sales)+', profit '+money(v.profit)+', margin '+safe(v.profit,v.sales)+', '+v.n+' rows. '+(v.n<30?'Limited sample. ':'')+'Period completeness is not verified.';
+  }
+  if(/executive|priorit|root.cause|investigat/.test(t)){
+   if(/root.cause|investigat/.test(t)){investigate();return 'Profit investigation is displayed below. Switch between region, product and discount breakdowns.'}
+   decisions();return 'Executive priorities are displayed below, ranked by observed loss exposure.';
+  }
+  return prevAnswer(q);
+ };
+ ['Executive priorities','Investigate profit change'].forEach(q=>{const b=el('button',q);b.type='button';b.onclick=()=>ask(q);$('assistantSuggestions').append(b)});
+})();
+</script></body></html>
