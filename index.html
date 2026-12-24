@@ -84,6 +84,22 @@ body[data-theme="dark"] #kpis .panel{background:linear-gradient(145deg,#233b50,#
 body[data-theme="dark"] .navtabs button[aria-selected="true"]{background:var(--accent);color:#0b1422}
 body[data-theme="dark"] .num{color:var(--accent)}
 @media print{body[data-theme="dark"]{background:white!important}}
+
+.appearance-tools{display:flex;align-items:center;gap:8px;flex-shrink:0}
+body header .appearance-tools label{color:#fff;font-size:12px}
+#darkPalette{max-width:145px;background:#17283b;color:#f1f6ff;border:1px solid #60738b;padding:8px;border-radius:9px}
+body[data-theme="light"] #darkPalette,body[data-theme="light"] #paletteLabel{display:none}
+body[data-theme="dark"][data-palette="violet"]{--bg:#171126;--surface:#251d37;--control:#302642;--border:#493a60;--accent:#c4a5ff;--soft:#39284f;--track:#40334f;--glow:161,104,255;--ink:#f4efff;--muted:#c2b3d7}
+body[data-theme="dark"][data-palette="blue"]{--bg:#0b152c;--surface:#142744;--control:#1c3457;--border:#304e76;--accent:#82b6ff;--soft:#203c65;--track:#294264;--glow:70,139,255;--ink:#edf5ff;--muted:#adc3df}
+body[data-theme="dark"][data-palette="rose"]{--bg:#21121f;--surface:#332132;--control:#422b40;--border:#604258;--accent:#ffa6ca;--soft:#512e47;--track:#50354b;--glow:242,100,165;--ink:#fff0f7;--muted:#d4b5c8}
+body[data-theme="dark"][data-palette="amber"]{--bg:#201a11;--surface:#302719;--control:#403523;--border:#5d4b30;--accent:#ffcb78;--soft:#4c3920;--track:#51432d;--glow:235,163,65;--ink:#fff5e4;--muted:#d0bfa4}
+body[data-theme="dark"][data-palette="slate"]{--bg:#151719;--surface:#22262a;--control:#30363b;--border:#454c53;--accent:#c1d1dc;--soft:#343e45;--track:#3a4249;--glow:150,170,185;--ink:#f1f5f7;--muted:#b5c1c9}
+body[data-theme="dark"]{background-image:radial-gradient(ellipse at 4% 0%,rgba(var(--glow),.20),transparent 45%),radial-gradient(ellipse at 100% 35%,var(--soft),transparent 48%),linear-gradient(160deg,var(--bg),var(--bg) 70%,var(--soft))}
+body[data-theme="dark"] .panel,body[data-theme="dark"] #filters,body[data-theme="dark"] #kpis .panel{background:linear-gradient(145deg,var(--soft),var(--surface) 75%);border-color:var(--border)}
+body[data-theme="dark"] .navtabs button[aria-selected="true"]{background:var(--accent);color:var(--bg)}
+body[data-theme="dark"] .bar{background:var(--accent)}
+@media(max-width:540px){header:has(#appearance){flex-wrap:wrap}.appearance-tools{margin-left:auto}}
+@media print{.appearance-tools{display:none!important}}
 </style><style>
 .upload-tools{display:flex;align-items:stretch;flex-wrap:wrap;gap:12px;margin:16px 0}
 .upload-tools .csv-import,.upload-tools #restoreData{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 18px;margin:0;border-radius:12px;font:inherit;font-weight:600;line-height:1.25;cursor:pointer;white-space:nowrap}
@@ -279,7 +295,7 @@ body .assistant-input button{min-height:44px}
 #ecBody .loss-review-controls{grid-template-columns:minmax(0,1fr)}
 #ecBody .loss-review>button{align-self:stretch;width:100%}
 }</style></head><body data-theme="light"><main>
-<header><div><h1>RetailIQ</h1><p>Retail Sales &amp; Profit Intelligence · Synthetic data</p></div><button id="appearance" type="button" aria-label="Switch to dark theme" title="Switch to dark theme"><span aria-hidden="true">☾</span></button></header>
+<header><div><h1>RetailIQ</h1><p>Retail Sales &amp; Profit Intelligence · Synthetic data</p></div><div class="appearance-tools"><label id="paletteLabel" for="darkPalette">Dark colour</label><select id="darkPalette" aria-label="Dark mode colour palette"><option value="ocean">Ocean teal</option><option value="violet">Royal violet</option><option value="blue">Electric blue</option><option value="rose">Rose pink</option><option value="amber">Amber gold</option><option value="slate">Graphite</option></select><button id="appearance" type="button" aria-label="Switch to dark theme" title="Switch to dark theme"><span aria-hidden="true">☾</span></button></div></header>
 <div id="quickFeatures" aria-label="New analytics tools"><button type="button" data-view="9">✦ Business assistant</button><button type="button" data-view="6">◈ What-if simulator</button><button type="button" data-view="10">⇄ Period comparison</button></div><nav class="navtabs" id="nav" aria-label="Dashboard views"></nav><div class="mobile-nav"><label for="mobileView">Dashboard view</label><select id="mobileView" aria-label="Dashboard view"></select></div><div class="toolbar" id="filters"><button id="reset">Reset filters</button><button id="export">Export filtered CSV</button></div><div id="status" role="status"></div>
 <section class="panel wide"><h2>Dataset workspace</h2><p>Upload a CSV with order_id, date (YYYY-MM-DD), region, category, product, sales, profit, discount (0–1). Optional: customer_id for customer segmentation. Files stay in this browser session.</p><div class="upload-tools"><label class="csv-import" for="uploadCsv">Import CSV<input id="uploadCsv" type="file" accept=".csv,text/csv"></label><button id="restoreData" type="button">Restore demo data</button></div><p id="uploadStatus" role="status">Using demo dataset.</p><div id="quality" class="quality-grid"></div></section>
 <div class="cards" id="kpis"></div>
@@ -1317,4 +1333,12 @@ body .view :is(button,input,select){scroll-margin-top:90px}
  Object.entries(labels).forEach(([id,label])=>$(id).setAttribute('aria-label',label));
 })();
 </script>
-</body></html>
+<script>
+(function(){
+const select=document.getElementById('darkPalette');
+const allowed=['ocean','violet','blue','rose','amber','slate'];
+function apply(value){const v=allowed.includes(value)?value:'ocean';document.body.dataset.palette=v;select.value=v;}
+try{apply(localStorage.getItem('retailiq-dark-palette'))}catch(e){apply('ocean')}
+select.addEventListener('change',()=>{apply(select.value);try{localStorage.setItem('retailiq-dark-palette',select.value)}catch(e){}});
+})();
+</script></body></html>
