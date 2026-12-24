@@ -294,7 +294,20 @@ body .assistant-input button{min-height:44px}
 @media screen and (max-width:600px){
 #ecBody .loss-review-controls{grid-template-columns:minmax(0,1fr)}
 #ecBody .loss-review>button{align-self:stretch;width:100%}
-}</style></head><body data-theme="light"><main>
+}</style><style>
+@media screen {
+ body .view:not([hidden]){position:relative;isolation:isolate;padding:clamp(12px,2vw,26px);border:1px solid var(--border);border-radius:24px;background:linear-gradient(150deg,#f8f9fc,#e9edf3);box-shadow:0 8px 24px #1723440d}
+ body[data-theme="dark"] .view:not([hidden]){background:radial-gradient(ellipse at 100% 0%,#38342b 0%,transparent 42%),linear-gradient(145deg,#242529,#18191c 65%,#202125);border-color:#424349;box-shadow:0 8px 24px #0003}
+ body .view > .viewtitle{margin-top:0}
+ body .view .panel{border-radius:18px}
+ body .view #overviewVisuals{align-items:stretch}
+}
+@media screen and (max-width:760px){
+ body .view:not([hidden]){padding:12px;border-radius:18px}
+ body .view .panel{border-radius:14px}
+}
+</style>
+</head><body data-theme="light"><main>
 <header><div><h1>RetailIQ</h1><p>Retail Sales &amp; Profit Intelligence · Synthetic data</p></div><button id="appearance" type="button" aria-label="Switch to dark theme" title="Switch to dark theme"><span aria-hidden="true">☾</span></button></header>
 <div id="quickFeatures" aria-label="New analytics tools"><button type="button" data-view="9">✦ Business assistant</button><button type="button" data-view="6">◈ What-if simulator</button><button type="button" data-view="10">⇄ Period comparison</button></div><nav class="navtabs" id="nav" aria-label="Dashboard views"></nav><div class="mobile-nav"><label for="mobileView">Dashboard view</label><select id="mobileView" aria-label="Dashboard view"></select></div><div class="toolbar" id="filters"><button id="reset">Reset filters</button><button id="export">Export filtered CSV</button></div><div id="status" role="status"></div>
 <section class="panel wide"><h2>Dataset workspace</h2><p>Upload a CSV with order_id, date (YYYY-MM-DD), region, category, product, sales, profit, discount (0–1). Optional: customer_id for customer segmentation. Files stay in this browser session.</p><div class="upload-tools"><label class="csv-import" for="uploadCsv">Import CSV<input id="uploadCsv" type="file" accept=".csv,text/csv"></label><button id="restoreData" type="button">Restore demo data</button></div><p id="uploadStatus" role="status">Using demo dataset.</p><div id="quality" class="quality-grid"></div></section>
