@@ -7,6 +7,8 @@
 <div class="toolbar" id="filters"><button id="reset">Reset filters</button><button id="export">Export filtered CSV</button></div><div id="status" role="status"></div>
 <div class="cards" id="kpis"></div>
 <div class="charts"><section class="panel"><h2>Revenue mix by category</h2><div id="mix"></div></section><section class="panel"><h2>Monthly revenue</h2><div id="monthly"></div></section><section class="panel"><h2>Regional revenue</h2><div id="region"></div></section><section class="panel"><h2>Category profit</h2><div id="category"></div></section><section class="panel"><h2>Product revenue ranking</h2><div id="products"></div></section><section class="panel"><h2>Margin by discount</h2><div id="discounts"></div></section></div>
+<section class="panel wide"><h2>Regional sales heatmap</h2><p>Monthly revenue by region · brighter cells indicate higher sales.</p><div id="heatmap" style="overflow:auto"></div></section>
+<section class="panel wide"><h2>Sales vs profit</h2><p>Each dot represents an order. Red dots are loss-making orders.</p><div id="scatter"></div></section>
 <section class="panel wide"><h2>Business insights</h2><ul id="insights"></ul></section>
 <section class="panel wide"><h2>Loss-making orders</h2><p id="lossSummary"></p><table><thead><tr><th>Order</th><th>Date</th><th>Region</th><th>Product</th><th>Sales</th><th>Profit</th></tr></thead><tbody id="lossRows"></tbody></table></section>
 <footer>Illustrative synthetic data. Discount comparisons are descriptive, not causal. Monthly growth compares the latest month in the filtered data with its preceding calendar month.</footer>
@@ -34,6 +36,19 @@ let total=entries.reduce((a,e)=>a+e.sales,0),colors=['#45c5bb','#60a5fa','#a78bf
 let slices=entries.map((e,i)=>{let end=start+100*e.sales/total;let str=colors[i%colors.length]+' '+start+'% '+end+'%';start=end;return str}).join(',');
 el.innerHTML='<div style="width:150px;height:150px;border-radius:50%;background:conic-gradient('+slices+');display:grid;place-items:center;margin:12px auto"><div style="width:94px;height:94px;background:#1c293d;border-radius:50%;display:grid;place-items:center;font-size:13px">Revenue</div></div>'+entries.map((e,i)=>'<div class="rowlabel"><span style="color:'+colors[i%colors.length]+'">● '+e.k+'</span><span>'+pct(e.sales,total)+'</span></div>').join('');
 }
+function heatmap(rs){
+let el=$('heatmap');if(!rs.length){el.textContent='No matching orders';return}
+let ms=[...new Set(rs.map(r=>r.date.slice(0,7)))].sort(),regions=[...new Set(rs.map(r=>r.region))].sort(),cells=new Map();
+rs.forEach(r=>{let k=r.region+'|'+r.date.slice(0,7);cells.set(k,(cells.get(k)||0)+Number(r.sales))});
+let max=Math.max(1,...cells.values());
+el.innerHTML='<table><thead><tr><th>Region</th>'+ms.map(m=>'<th>'+m+'</th>').join('')+'</tr></thead><tbody>'+regions.map(r=>'<tr><th>'+r+'</th>'+ms.map(m=>{let v=cells.get(r+'|'+m)||0;return '<td title="'+r+' '+m+': '+money(v)+'" style="background:rgba(69,197,187,'+(0.08+0.85*v/max)+');text-align:center;color:white">'+(v?money(v):'—')+'</td>'}).join('')+'</tr>').join('')+'</tbody></table>';
+}
+function scatter(rs){
+let el=$('scatter');if(!rs.length){el.textContent='No matching orders';return}
+let xmax=Math.max(1,...rs.map(r=>Number(r.sales))), ymin=Math.min(0,...rs.map(r=>Number(r.profit))),ymax=Math.max(1,...rs.map(r=>Number(r.profit)));
+let y=v=>220-190*(v-ymin)/(ymax-ymin),x=v=>65+460*v/xmax;
+el.innerHTML='<svg viewBox="0 0 560 270" style="width:100%;max-height:380px" role="img" aria-label="Order sales versus profit scatter plot"><path d="M65 30 V220 H525" stroke="#a9bbd3" fill="none"/><line x1="65" x2="525" y1="'+y(0)+'" y2="'+y(0)+'" stroke="#a9bbd3" stroke-dasharray="4 4"/>'+rs.map(r=>'<circle cx="'+x(Number(r.sales))+'" cy="'+y(Number(r.profit))+'" r="3.5" fill="'+(Number(r.profit)<0?'#f87171':'#45c5bb')+'" opacity=".65"><title>'+r.order_id+' · Sales '+money(Number(r.sales))+' · Profit '+money(Number(r.profit))+'</title></circle>').join('')+'<g fill="#a9bbd3" font-size="12"><text x="60" y="25">Profit</text><text x="65" y="238">0</text><text x="525" y="238" text-anchor="end">'+money(xmax)+'</text><text x="295" y="260" text-anchor="middle">Sales</text><text x="58" y="'+(y(0)+4)+'" text-anchor="end">$0</text></g></svg>';
+}
 function explorer(){
 let q=$('search').value.trim().toLowerCase(),sort=$('sort').value;
 let list=filtered.filter(r=>[r.order_id,r.product,r.region,r.category].some(v=>v.toLowerCase().includes(q)));
@@ -56,7 +71,7 @@ let growth=prev&&prev.sales?100*(latest.sales-prev.sales)/prev.sales:null;
 $('kpis').innerHTML=[['Orders',rs.length],['Revenue',money(s)],['Profit',money(p)],['Margin',pct(p,s)],['Avg order value',rs.length?money(s/rs.length):'—'],['Loss-making orders',loss.length],['Latest month growth',growth===null?'—':growth.toFixed(1)+'%']].map(([k,v])=>'<div class="panel"><small>'+k+'</small><div class="num">'+v+'</div></div>').join('');
 let regions=group(rs,r=>r.region).sort((a,b)=>b.sales-a.sales),products=group(rs,r=>r.product).sort((a,b)=>b.sales-a.sales),categories=group(rs,r=>r.category).sort((a,b)=>b.profit-a.profit);
 let discounts=group(rs,r=>r.discount).sort((a,b)=>Number(a.k)-Number(b.k)).map(e=>({...e,k:Math.round(Number(e.k)*100)+'%',margin:e.sales?100*e.profit/e.sales:0}));
-trend(months);donut(categories);chart('region',regions,'sales');chart('category',categories,'profit');chart('products',products,'sales');chart('discounts',discounts,'margin',n=>n.toFixed(1)+'%');
+heatmap(rs);scatter(rs);trend(months);donut(categories);chart('region',regions,'sales');chart('category',categories,'profit');chart('products',products,'sales');chart('discounts',discounts,'margin',n=>n.toFixed(1)+'%');
 let insights=[];
 if(rs.length){insights.push('Highest revenue region: '+regions[0].k+' ('+money(regions[0].sales)+').','Top product by revenue: '+products[0].k+'.','Most profitable category: '+categories[0].k+' ('+money(categories[0].profit)+').',pct(loss.length,rs.length)+' of orders are loss-making.');if(growth!==null)insights.push('Revenue changed by '+growth.toFixed(1)+'% in '+latest.k+' versus '+prev.k+'.');else insights.push('Previous month data unavailable for the latest month in this selection.')}else insights.push('No orders match the selected filters.');
 $('insights').innerHTML=insights.map(t=>'<li>'+t+'</li>').join('');
