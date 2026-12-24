@@ -17,7 +17,7 @@ const money=n=>n.toLocaleString('en-US',{style:'currency',currency:'USD',maximum
 const sum=(a,k)=>a.reduce((s,r)=>s+Number(r[k]),0);
 const pct=(a,b)=>b?(100*a/b).toFixed(1)+'%':'—';
 let rows=[],filtered=[],page=0;const pageSize=15;
-const keys=['region','category','year'];
+const keys=['region','category','year','product','discount'];
 function value(r,k){return k==='year'?r.date.slice(0,4):r[k]}
 function group(rs,key,metric){let g=new Map();rs.forEach(r=>{let k=key(r);let v=g.get(k)||{sales:0,profit:0,n:0};v.sales+=Number(r.sales);v.profit+=Number(r.profit);v.n++;g.set(k,v)});return [...g].map(([k,v])=>({k,...v}))}
 function chart(id,entries,metric,format=money){let el=$(id);if(!entries.length){el.textContent='No matching orders';return}let max=Math.max(1,...entries.map(e=>Math.abs(e[metric])));el.innerHTML=entries.map(e=>'<div class="rowlabel"><span>'+e.k+'</span><span>'+format(e[metric])+'</span></div><div class="track"><div class="bar" style="width:'+Math.abs(e[metric])/max*100+'%;background:'+(e[metric]<0?'#f87171':'#45c5bb')+'"></div></div>').join('')}
