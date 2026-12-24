@@ -855,4 +855,61 @@ try{regionalInsights(filtered)}catch(e){console.warn('Regional insights',e)}
  };
  ['Explain current data','Which region has the lowest profit?','Why?'].forEach(q=>button($('assistantSuggestions'),q,()=>ask(q)));
 })();
+</script>
+<script>
+(function(){
+ const el=(tag,t)=>{const n=document.createElement(tag);if(t!==undefined)n.textContent=t;return n};
+ const host=el('section');host.className='panel wide';host.id='executiveCentre';
+ $('decisionWorkspace').after(host);
+ host.innerHTML='<h2>Executive decision centre</h2><p>Priorities based on observed results in the current filters. Actions are stored in this browser.</p><div class="toolbar"><button type="button" id="ecRefresh">Refresh priorities</button><button type="button" id="ecBridge">Profit bridge</button><button type="button" id="ecBench">Regional benchmarks</button><button type="button" id="ecReport">Executive report</button></div><div id="ecBody" aria-live="polite"></div>';
+ const body=$('ecBody'),storage='retailiq-actions-v1';
+ let actions={};try{actions=JSON.parse(localStorage.getItem(storage)||'{}')||{}}catch(e){}
+ function save(){try{localStorage.setItem(storage,JSON.stringify(actions));return true}catch(e){return false}}
+ const btn=(parent,label,fn)=>{const b=el('button',label);b.type='button';b.onclick=fn;parent.append(b)};
+ const pct=(a,b)=>b>0?(100*a/b).toFixed(1)+'%':'N/A';
+ function priorities(){
+  body.replaceChildren();const rs=filtered;
+  if(!rs.length){body.append(el('p','No matching data. Change filters.'));return}
+  const loss=group(rs.filter(r=>r.profit<0),r=>r.product).sort((a,b)=>a.profit-b.profit).slice(0,5);
+  body.append(el('h3','Loss exposure · action tracker'),el('p','Ranked by observed negative profit, not guaranteed savings.'));
+  if(!loss.length)body.append(el('p','No negative-profit rows.'));
+  loss.forEach(g=>{
+   const id='loss:'+g.k,entry=actions[id]||{status:'Pending',note:''};
+   const card=el('div');card.className='panel';card.append(el('strong','Review pricing and costs · '+g.k),el('p',money(-g.profit)+' loss across '+g.n+' rows. Check discount and cost drivers before acting.'));
+   const label=el('label','Action status '),select=el('select');['Pending','In progress','Completed'].forEach(v=>select.add(new Option(v,v)));select.value=entry.status;label.append(select);
+   const note=el('input');note.placeholder='Action notes';note.value=entry.note||'';note.setAttribute('aria-label','Action notes for '+g.k);
+   const status=el('small','');const update=()=>{actions[id]={status:select.value,note:note.value};status.textContent=save()?'Saved locally':'Storage unavailable'};
+   select.onchange=update;note.onchange=update;card.append(label,note,status);
+   btn(card,'Inspect loss rows',()=>{const a=rs.filter(r=>r.product===g.k&&r.profit<0);const detail=el('div');detail.append(el('p',a.length+' matching rows · showing up to 10'));a.slice(0,10).forEach(r=>detail.append(el('p',r.date+' · '+r.region+' · '+money(r.sales)+' revenue · '+money(r.profit)+' profit')));card.append(detail)});
+   body.append(card);
+  });
+  const regions=group(rs,r=>r.region).filter(g=>g.sales>0).sort((a,b)=>b.profit/b.sales-a.profit/a.sales);
+  if(regions.length)body.append(el('h3','Opportunity to investigate'),el('p',regions[0].k+' has the highest observed regional margin ('+pct(regions[0].profit,regions[0].sales)+'). Validate demand and capacity before expansion.'));
+ }
+ function bridge(){
+  body.replaceChildren();const a=$('aiBase').value,b=$('aiNext').value;
+  if(!a||!b||a===b){body.append(el('p','Choose two different months in the Business Assistant studio first.'));return}
+  const x=filtered.filter(r=>r.date.startsWith(a)),y=filtered.filter(r=>r.date.startsWith(b));
+  if(!x.length||!y.length){body.append(el('p','Both months need data.'));return}
+  const s0=sum(x,'sales'),s1=sum(y,'sales'),p0=sum(x,'profit'),p1=sum(y,'profit');
+  const c0=s0-p0,c1=s1-p1;
+  body.append(el('h3','Profit bridge · '+a+' → '+b),el('p','Starting profit: '+money(p0)),el('p','Revenue change: '+money(s1-s0)),el('p','Implied cost change impact: '+money(-(c1-c0))),el('p','Ending profit: '+money(p1)),el('p','Identity: profit = revenue − implied costs. Discounts are already reflected in revenue if source sales are net; this is not a causal attribution.'));
+  const gx=group(x,r=>r.region),gy=group(y,r=>r.region),names=[...new Set([...gx,...gy].map(g=>g.k))];
+  body.append(el('h3','Regional contribution to profit change'));
+  names.map(k=>({k,v:(gy.find(g=>g.k===k)?.profit||0)-(gx.find(g=>g.k===k)?.profit||0)})).sort((a,b)=>a.v-b.v).forEach(g=>body.append(el('p',g.k+' · '+money(g.v))));
+ }
+ function bench(){
+  body.replaceChildren();const rs=filtered,s=sum(rs,'sales'),p=sum(rs,'profit');
+  body.append(el('h3','Regional benchmarking'),el('p','Company margin: '+pct(p,s)));
+  group(rs,r=>r.region).sort((a,b)=>b.sales-a.sales).forEach(g=>body.append(el('p',g.k+' · revenue '+money(g.sales)+' · margin '+pct(g.profit,g.sales)+' · margin gap '+(s>0&&g.sales>0?(100*(g.profit/g.sales-p/s)).toFixed(1)+' percentage points':'N/A')+' · '+g.n+' rows')));
+ }
+ function report(){
+  body.replaceChildren();const rs=filtered,s=sum(rs,'sales'),p=sum(rs,'profit'),loss=rs.filter(r=>r.profit<0);
+  const g=group(loss,r=>r.product).sort((a,b)=>a.profit-b.profit).slice(0,5);
+  const txt=['RetailIQ Executive Report','Generated: '+new Date().toISOString(),'Filters: '+keys.map(k=>k+': '+($('f'+k).value||'All')).join(', '),'Rows: '+rs.length,'Revenue: '+money(s),'Profit: '+money(p),'Margin: '+pct(p,s),'Loss-making rows: '+loss.length,'Priority products:',...g.map(x=>x.k+' · '+money(-x.profit)+' · '+(actions['loss:'+x.k]?.status||'Pending')+' · '+(actions['loss:'+x.k]?.note||'')),'Recommendations are descriptive; validate costs and demand before acting.'].join('\n');
+  body.append(el('h3','Executive report'),el('pre',txt));btn(body,'Download report',()=>{const url=URL.createObjectURL(new Blob([txt],{type:'text/plain'}));const a=el('a');a.href=url;a.download='RetailIQ-executive-report.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)});
+ }
+ $('ecRefresh').onclick=priorities;$('ecBridge').onclick=bridge;$('ecBench').onclick=bench;$('ecReport').onclick=report;
+ const prior=render;render=function(){prior();priorities()};priorities();
+})();
 </script></body></html>
