@@ -992,4 +992,15 @@ tool.onchange=draw;$('advRefresh').onclick=draw;
 const prior=render;render=function(){prior();scenarios=[];draw()};draw();
 })();
 </script>
-</body></html>
+
+<script>
+(function(){
+ const host=document.createElement('section');host.className='panel wide';panels[0].append(host);
+ host.innerHTML='<h2>Workspace navigation</h2><div class="toolbar"><label>Find a dashboard view<input id="viewSearch" type="search" placeholder="Search views"></label><button type="button" id="saveWorkspace">Save workspace</button><button type="button" id="loadWorkspace">Restore workspace</button></div><div id="viewResults"></div><p id="workspaceStatus" aria-live="polite"></p>';
+ const status=$('workspaceStatus'),results=$('viewResults');
+ function search(){results.replaceChildren();const q=$('viewSearch').value.trim().toLowerCase();if(!q)return;const matches=views.map((v,i)=>({v,i})).filter(x=>x.v.toLowerCase().includes(q));matches.forEach(({v,i})=>{const b=document.createElement('button');b.type='button';b.textContent=v;b.onclick=()=>{activate(i);panels[i].scrollIntoView({block:'start'})};results.append(b)});if(!matches.length)results.textContent='No matching views.'}
+ $('viewSearch').oninput=search;
+ $('saveWorkspace').onclick=()=>{try{localStorage.setItem('retailiq-workspace-v2',JSON.stringify({filters:keys.map(k=>[k,$('f'+k).value]),tool:$('advTool').value}));status.textContent='Workspace settings saved in this browser.'}catch(e){status.textContent='Browser storage unavailable.'}};
+ $('loadWorkspace').onclick=()=>{try{const v=JSON.parse(localStorage.getItem('retailiq-workspace-v2')||'null');if(!v){status.textContent='No saved workspace.';return}let missing=0;v.filters.forEach(([k,val])=>{if(keys.includes(k)){const n=$('f'+k);if([...n.options].some(o=>o.value===val))n.value=val;else{n.value='';missing++}}});if([...$('advTool').options].some(o=>o.value===v.tool)){$('advTool').value=v.tool;$('advTool').dispatchEvent(new Event('change'))}render();activate(0);status.textContent=missing?'Some saved filters were unavailable in this dataset.':'Workspace settings restored. Verify the current dataset.'}catch(e){status.textContent='Unable to restore workspace.'}};
+})();
+</script></body></html>
