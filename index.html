@@ -73,7 +73,7 @@ body{padding:12px;background-attachment:scroll}
 main{min-width:0;width:100%}
 body header{padding:16px;align-items:center;flex-wrap:wrap;gap:12px;border-radius:16px}
 header h1{font-size:30px}header p{font-size:13px;line-height:1.4}
-#themeToggle{min-height:44px}
+
 body .navtabs{display:none}
 .mobile-nav{display:grid;grid-template-columns:1fr;gap:5px;position:sticky;top:0;z-index:6;background:var(--bg);padding:8px 0}
 .mobile-nav label{font-size:12px;font-weight:600}
@@ -126,7 +126,7 @@ body .navtabs button[aria-selected="true"]{color:white}
 @media screen and (max-width:760px){body{background-attachment:scroll}body header{padding:10px 2px}}
 </style>
 </head><body data-theme="light"><main>
-<header><div><h1>RetailIQ</h1><p>Retail Sales &amp; Profit Intelligence · Synthetic data</p></div><button id="themeToggle" type="button">Dark mode</button></header>
+<header><div><h1>RetailIQ</h1><p>Retail Sales &amp; Profit Intelligence · Synthetic data</p></div></header>
 <nav class="navtabs" id="nav" aria-label="Dashboard views"></nav><div class="mobile-nav"><label for="mobileView">Dashboard view</label><select id="mobileView" aria-label="Dashboard view"></select></div><div class="toolbar" id="filters"><button id="reset">Reset filters</button><button id="export">Export filtered CSV</button></div><div id="status" role="status"></div>
 <section class="panel wide"><h2>Dataset workspace</h2><p>Upload a CSV with order_id, date (YYYY-MM-DD), region, category, product, sales, profit, discount (0–1). Optional: customer_id for customer segmentation. Files stay in this browser session.</p><div class="upload-tools"><label class="csv-import" for="uploadCsv">Import CSV<input id="uploadCsv" type="file" accept=".csv,text/csv"></label><button id="restoreData" type="button">Restore demo data</button></div><p id="uploadStatus" role="status">Using demo dataset.</p><div id="quality" class="quality-grid"></div></section>
 <div class="cards" id="kpis"></div>
@@ -142,8 +142,8 @@ window.addEventListener('error',function(e){const status=document.getElementById
 </script>
 <script>
 const $=id=>document.getElementById(id);
-function setTheme(theme){document.body.dataset.theme=theme;$('themeToggle').textContent=theme==='light'?'Dark mode':'Light mode';$('themeToggle').setAttribute('aria-pressed',String(theme==='dark'));try{localStorage.setItem('retailiq-theme',theme)}catch(e){}}
-let savedTheme='light';try{savedTheme=localStorage.getItem('retailiq-theme')||'light'}catch(e){}setTheme(savedTheme==='dark'?'dark':'light');$('themeToggle').onclick=()=>setTheme(document.body.dataset.theme==='dark'?'light':'dark');
+
+
 const money=n=>n.toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0});
 const sum=(a,k)=>a.reduce((s,r)=>s+Number(r[k]),0);
 const pct=(a,b)=>b?(100*a/b).toFixed(1)+'%':'—';
