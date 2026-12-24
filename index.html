@@ -634,4 +634,38 @@ try{regionalInsights(filtered)}catch(e){console.warn('Regional insights',e)}
  portfolio(filtered);
 })();
 </script>
+<script>
+(function(){
+ const original=answerQuestion;
+ const extra=['Which products are loss-making?','How concentrated is customer revenue?','What is the latest revenue trend?','Which categories have the best margin?','What is the loss order rate?'];
+ const safePct=(a,b)=>b>0?(100*a/b).toFixed(1)+'%':'N/A';
+ answerQuestion=function(q){
+  const t=q.toLowerCase(),rs=filtered;
+  if(!rs.length)return 'No matching orders. Reset or change the dashboard filters.';
+  if(/customer|concentrat|repeat/.test(t)){
+   const customers=group(rs,r=>r.customer).sort((a,b)=>b.sales-a.sales);
+   const total=sum(rs,'sales'),repeat=customers.filter(c=>c.n>1).length;
+   return customers.length+' customers in the selection; '+repeat+' have multiple rows. Top 5 customers account for '+safePct(customers.slice(0,5).reduce((s,c)=>s+c.sales,0),total)+' of revenue. Multiple rows may not mean separate orders.';
+  }
+  if(/loss|risk|negative/.test(t)){
+   const losses=rs.filter(r=>Number(r.profit)<0);
+   const products=group(losses,r=>r.product).sort((a,b)=>a.profit-b.profit).slice(0,3);
+   return 'Loss-making rows: '+losses.length+' of '+rs.length+' ('+safePct(losses.length,rs.length)+'), totaling '+money(sum(losses,'profit'))+'. '+(products.length?'Largest loss contributors: '+products.map(g=>g.k+' ('+money(g.profit)+')').join('; ')+'. Review pricing and costs.':'No negative-profit rows found.');
+  }
+  if(/category|categories|best margin/.test(t)){
+   const g=group(rs,r=>r.category).filter(x=>x.sales>0).sort((a,b)=>b.profit/b.sales-a.profit/a.sales);
+   return g.length?'Highest category margin: '+g[0].k+' ('+safePct(g[0].profit,g[0].sales)+'). Ranking: '+g.map(x=>x.k+' '+safePct(x.profit,x.sales)).join('; ')+'.':'No positive revenue categories to compare.';
+  }
+  if(/trend|growth|latest/.test(t)){
+   const m=group(rs,r=>r.date.slice(0,7)).sort((a,b)=>a.k.localeCompare(b.k));
+   if(m.length<2)return 'At least two months are needed for a trend.';
+   const a=m.at(-2),b=m.at(-1);
+   return 'Latest available months: '+a.k+' revenue '+money(a.sales)+'; '+b.k+' revenue '+money(b.sales)+'. Change: '+(a.sales>0?((b.sales-a.sales)/a.sales*100).toFixed(1)+'%':'N/A')+'. Months may be incomplete or non-consecutive.';
+  }
+  return original(q);
+ };
+ extra.forEach(q=>{const b=document.createElement('button');b.type='button';b.textContent=q;b.onclick=()=>ask(q);$('assistantSuggestions').appendChild(b)});
+ const clear=document.createElement('button');clear.type='button';clear.textContent='Clear history';clear.onclick=()=>answerBox.replaceChildren();$('assistantSuggestions').appendChild(clear);
+})();
+</script>
 </body></html>
