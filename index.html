@@ -307,6 +307,39 @@ body .assistant-input button{min-height:44px}
  body .view .panel{border-radius:14px}
 }
 </style>
+<style>
+@media screen {
+ body .navtabs{
+  position:sticky;top:8px;z-index:20;
+  background:linear-gradient(135deg,rgba(255,255,255,.68),rgba(232,235,242,.42));
+  -webkit-backdrop-filter:blur(20px) saturate(150%);backdrop-filter:blur(20px) saturate(150%);
+  border:1px solid rgba(150,155,170,.35);border-radius:24px;
+  padding:8px;gap:6px;
+  box-shadow:0 8px 24px rgba(0,0,0,.12),inset 0 1px 0 rgba(255,255,255,.55);
+ }
+ body[data-theme="dark"] .navtabs{
+  background:linear-gradient(135deg,rgba(65,65,70,.72),rgba(25,26,30,.62) 55%,rgba(45,42,36,.68));
+  border-color:rgba(230,220,195,.22);
+  box-shadow:0 8px 24px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.22);
+ }
+ body .navtabs button:not([aria-selected="true"]){
+  background:transparent;color:var(--ink);border:1px solid transparent;box-shadow:none;
+  transition:background .18s ease,border-color .18s ease;
+ }
+ body .navtabs button:not([aria-selected="true"]):hover{
+  background:rgba(150,150,160,.16);border-color:rgba(160,160,170,.28);box-shadow:none;
+ }
+ body .navtabs button[aria-selected="true"]{border-radius:999px}
+ body .mobile-nav{
+  background:rgba(235,237,242,.72);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);
+  border-radius:22px;border:1px solid var(--border);padding:6px;
+ }
+ body[data-theme="dark"] .mobile-nav{background:rgba(38,39,43,.72);border-color:rgba(230,220,195,.25)}
+ body .mobile-nav select{background:transparent;border-color:transparent;color:var(--ink)}
+}
+@media screen and (min-width:761px){body .navtabs{flex-wrap:wrap;overflow:visible}}
+@media (prefers-reduced-motion:reduce){body .navtabs button{transition:none!important}}
+</style>
 </head><body data-theme="light"><main>
 <header><div><h1>RetailIQ</h1><p>Retail Sales &amp; Profit Intelligence · Synthetic data</p></div><button id="appearance" type="button" aria-label="Switch to dark theme" title="Switch to dark theme"><span aria-hidden="true">☾</span></button></header>
 <div id="quickFeatures" aria-label="New analytics tools"><button type="button" data-view="9">✦ Business assistant</button><button type="button" data-view="6">◈ What-if simulator</button><button type="button" data-view="10">⇄ Period comparison</button></div><nav class="navtabs" id="nav" aria-label="Dashboard views"></nav><div class="mobile-nav"><label for="mobileView">Dashboard view</label><select id="mobileView" aria-label="Dashboard view"></select></div><div class="toolbar" id="filters"><button id="reset">Reset filters</button><button id="export">Export filtered CSV</button></div><div id="status" role="status"></div>
